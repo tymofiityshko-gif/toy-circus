@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Toy Circus — Адмінпанель</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      min-height: 100vh;
+      background: #171126;
+      color: #fff8e8;
+      font-family: Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    h1, h2 { color: #ffd166; }
+
+    h1 { text-align: center; }
+
+    .panel {
+      background: #251b38;
+      border: 1px solid #604875;
+      border-radius: 15px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #8a719e;
+      background: #160f22;
+      color: white;
+      font-size: 1rem;
+      margin: 6px 0 12px;
+    }
+
+    button {
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #ffd166;
+      color: #26172d;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button.danger {
+      background: #e84b5b;
+      color: white;
+    }
+
+    button.secondary {
+      background: #59436e;
+      color: white;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .toolbar select {
+      flex: 1;
+      min-width: 190px;
+      margin: 0;
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 650px;
+    }
+
+    th, td {
+      padding: 12px 10px;
+      border-bottom: 1px solid #604875;
+      text-align: left;
+    }
+
+    th { color: #ffd166; }
+
+    .status {
+      min-height: 24px;
+      color: #ffd166;
+      margin: 10px 0;
+    }
+
+    .hidden { display: none !important; }
+
+    .back {
+      display: block;
+      margin-top: 20px;
+      text-align: center;
+      color: #d7c6e5;
+      text-decoration: none;
+    }
+
+    @media (max-width: 600px) {
+      .panel { padding: 14px; }
+      .toolbar button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🎪 Toy Circus — Адмінпанель</h1>
+
+  <section class="panel" id="loginPanel">
+    <h2>Вхід адміністратора</h2>
+    <form id="loginForm">
+      <label for="password">Пароль адміністратора</label>
+      <input
+        id="password"
+        type="password"
+        autocomplete="current-password"
+        required
+        maxlength="200"
+        placeholder="Введи пароль"
+      >
+      <button type="submit" id="loginButton">Увійти</button>
+    </form>
+    <p class="status" id="loginStatus" role="status"></p>
+  </section>
+
+  <section class="panel hidden" id="adminPanel">
+    <div class="toolbar">
+      <h2 style="margin-right:auto">Бронювання</h2>
+      <button class="secondary" id="refreshButton">Оновити</button>
+      <button class="secondary" id="logoutButton">Вийти</button>
+    </div>
+
+    <div class="toolbar">
+      <select id="showFilter" aria-label="Фільтр за виставою">
+        <option value="">Усі вистави</option>
+        <option value="katyhoroshku">Котигорошко</option>
+        <option value="try-molodtsi">Три молодці</option>
+        <option value="vydatni-tantsiury">Видатні танцюристи</option>
+      </select>
+      <button class="danger" id="clearShowButton">Очистити цю виставу</button>
+      <button class="danger" id="clearAllButton">Очистити всі вистави</button>
+    </div>
+
+    <p class="status" id="adminStatus" role="status"></p>
+    <p id="count"></p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Вистава</th>
+            <th>Місце</th>
+            <th>Ім’я</th>
+            <th>Дата бронювання</th>
+            <th>Дія</th>
+          </tr>
+        </thead>
+        <tbody id="bookingRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <a class="back" href="/">← Повернутися на головну</a>
+</main>
+
+<script>
+  const SHOW_NAMES = {
+    "katyhoroshku": "Котигорошко",
+    "try-molodtsi": "Три молодці",
+    "vydatni-tantsiury": "Видатні танцюристи"
+  };
+
+  const loginPanel = document.getElementById("loginPanel");
+  const adminPanel = document.getElementById("adminPanel");
+  const loginStatus = document.getElementById("loginStatus");
+  const adminStatus = document.getElementById("adminStatus");
+  const rows = document.getElementById("bookingRows");
+  const filter = document.getElementById("showFilter");
+
+  async function api(action, options = {}) {
+    const response = await fetch(`/api/admin?action=${encodeURIComponent(action)}`, {
+      credentials: "same-origin",
+      cache: "no-store",
+      ...options
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      const error = new Error(data.error || "Сталася помилка.");
+      error.status = response.status;
+      throw error;
+    }
+
+    return data;
+  }
+
+  function setLoggedIn(loggedIn) {
+    loginPanel.classList.toggle("hidden", loggedIn);
+    adminPanel.classList.toggle("hidden", !loggedIn);
+  }
+
+  async function checkSession() {
+    try {
+      await api("list");
+      setLoggedIn(true);
+      await loadBookings();
+    } catch {
+      setLoggedIn(false);
+    }
+  }
+
+  document.getElementById("loginForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const button = document.getElementById("loginButton");
+    button.disabled = true;
+    loginStatus.textContent = "Перевіряємо пароль…";
+
+    try {
+      await api("login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          password: document.getElementById("password").value
+        })
+      });
+
+      document.getElementById("password").value = "";
+      loginStatus.textContent = "";
+      setLoggedIn(true);
+      await loadBookings();
+    } catch (error) {
+      loginStatus.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  async function loadBookings() {
+    adminStatus.textContent = "Завантаження…";
+    rows.innerHTML = "";
+
+    try {
+      const showId = filter.value;
+      const query = showId
+        ? `&show_id=${encodeURIComponent(showId)}`
+        : "";
+
+      const data = await api(`list${query}`);
+      const bookings = data.bookings || [];
+
+      document.getElementById("count").textContent =
+        `Усього бронювань: ${bookings.length}`;
+
+      bookings.forEach(booking => {
+        const tr = document.createElement("tr");
+
+        const showCell = document.createElement("td");
+        showCell.textContent = SHOW_NAMES[booking.show_id] || booking.show_id;
+
+        const seatCell = document.createElement("td");
+        seatCell.textContent = `№ ${booking.seat_number}`;
+
+        const nameCell = document.createElement("td");
+        nameCell.textContent = booking.visitor_name || "";
+
+        const dateCell = document.createElement("td");
+        dateCell.textContent = booking.created_at
+          ? new Date(booking.created_at).toLocaleString("uk-UA")
+          : "—";
+
+        const actionCell = document.createElement("td");
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "danger";
+        deleteButton.textContent = "Видалити";
+
+        deleteButton.addEventListener("click", async () => {
+          if (!confirm(`Видалити бронювання місця №${booking.seat_number}?`)) {
+            return;
+          }
+
+          deleteButton.disabled = true;
+
+          try {
+            await api("delete", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: booking.id })
+            });
+            await loadBookings();
+          } catch (error) {
+            adminStatus.textContent = error.message;
+            deleteButton.disabled = false;
+          }
+        });
+
+        actionCell.appendChild(deleteButton);
+        tr.append(showCell, seatCell, nameCell, dateCell, actionCell);
+        rows.appendChild(tr);
+      });
+
+      adminStatus.textContent = bookings.length
+        ? "Список бронювань завантажено."
+        : "Бронювань поки немає.";
+    } catch (error) {
+      adminStatus.textContent = error.message;
+
+      if (error.status === 401) {
+        setLoggedIn(false);
+      }
+    }
+  }
+
+  filter.addEventListener("change", loadBookings);
+  document.getElementById("refreshButton").addEventListener("click", loadBookings);
+
+  document.getElementById("clearShowButton").addEventListener("click", async () => {
+    const showId = filter.value;
+
+    if (!showId) {
+      adminStatus.textContent = "Спочатку обери конкретну виставу у фільтрі.";
+      return;
+    }
+
+    const showName = SHOW_NAMES[showId];
+
+    if (!confirm(`Точно видалити ВСІ бронювання вистави «${showName}»?`)) {
+      return;
+    }
+
+    if (!confirm("Підтверди ще раз: ці бронювання буде видалено безповоротно.")) {
+      return;
+    }
+
+    try {
+      await api("clear", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ show_id: showId })
+      });
+      await loadBookings();
+    } catch (error) {
+      adminStatus.textContent = error.message;
+    }
+  });
+
+  document.getElementById("clearAllButton").addEventListener("click", async () => {
+    if (!confirm("Точно видалити бронювання ВСІХ трьох вистав?")) return;
+    if (!confirm("Останнє підтвердження: усі бронювання буде видалено безповоротно.")) return;
+
+    try {
+      await api("clear", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true })
+      });
+      await loadBookings();
+    } catch (error) {
+      adminStatus.textContent = error.message;
+    }
+  });
+
+  document.getElementById("logoutButton").addEventListener("click", async () => {
+    try {
+      await api("logout", { method: "POST" });
+    } catch (error) {
+      adminStatus.textContent = error.message;
+    }
+
+    setLoggedIn(false);
+  });
+
+  checkSession();
+</script>
+</body>
+</html>

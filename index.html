@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Toy Circus — вибір вистави</title>
+  <style>
+    :root {
+      --bg: #171126;
+      --panel: #251b38;
+      --gold: #ffd166;
+      --text: #fff8e8;
+      --muted: #c9bdd8;
+      --red: #e84b5b;
+      --green: #42bd83;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #49305d, var(--bg) 65%);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+    }
+
+    main {
+      max-width: 850px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    h1 {
+      color: var(--gold);
+      font-size: clamp(2rem, 7vw, 3.2rem);
+      margin: 0 0 8px;
+    }
+
+    header p { color: var(--muted); }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid #604875;
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 12px 35px #0004;
+    }
+
+    h2 {
+      margin-top: 0;
+      color: var(--gold);
+      text-align: center;
+    }
+
+    .shows {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+
+    .show {
+      border: 2px solid #755b8d;
+      border-radius: 12px;
+      background: #352447;
+      color: var(--text);
+      padding: 16px;
+      cursor: pointer;
+      font-size: 1rem;
+      text-align: left;
+      min-height: 78px;
+    }
+
+    .show strong {
+      display: block;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    .show.active {
+      border-color: var(--gold);
+      background: #4b345e;
+    }
+
+    .stage {
+      margin: 20px auto;
+      max-width: 520px;
+      padding: 13px;
+      text-align: center;
+      color: #25152d;
+      font-weight: bold;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #e9a94e, #ffe5a3, #e9a94e);
+      border-radius: 10px;
+    }
+
+    .seats {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(42px, 1fr)) 58px;
+      gap: 10px;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    .seat {
+      min-height: 54px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--green);
+      color: #102c20;
+      font-weight: bold;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .seat:disabled {
+      background: #77717d;
+      color: #eee;
+      cursor: not-allowed;
+      opacity: .8;
+    }
+
+    .seat.selected {
+      outline: 3px solid var(--gold);
+      background: #f0b94c;
+      color: #24172c;
+    }
+
+    .side-seats {
+      grid-column: 6;
+      grid-row: 1 / span 5;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .side-seats .seat { flex: 1; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 18px;
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      margin-right: 5px;
+      vertical-align: -1px;
+    }
+
+    .free { background: var(--green); }
+    .taken { background: #77717d; }
+    .chosen { background: #f0b94c; }
+
+    .booking-form {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    input {
+      width: 100%;
+      min-width: 0;
+      padding: 13px;
+      border-radius: 9px;
+      border: 1px solid #8a719e;
+      background: #160f22;
+      color: white;
+      font-size: 1rem;
+    }
+
+    .book-button {
+      border: 0;
+      border-radius: 9px;
+      padding: 13px 20px;
+      background: var(--gold);
+      color: #26172d;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .book-button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    #message {
+      min-height: 24px;
+      margin: 14px 0 0;
+      text-align: center;
+      color: var(--gold);
+    }
+
+    footer {
+      max-width: 850px;
+      margin: 24px auto 0;
+      text-align: center;
+    }
+
+    footer a {
+      color: #d7c6e5;
+      font-size: .8rem;
+      text-decoration: none;
+      opacity: .65;
+    }
+
+    footer a:hover {
+      color: var(--gold);
+      opacity: 1;
+    }
+
+    @media (max-width: 520px) {
+      .panel { padding: 14px; }
+      .seats { gap: 6px; grid-template-columns: repeat(5, minmax(32px, 1fr)) 46px; }
+      .seat { min-height: 46px; }
+      .booking-form { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>🎪 Toy Circus</h1>
+    <p>Обери виставу та забронюй своє місце!</p>
+  </header>
+
+  <section class="panel">
+    <h2>🎟️ Обери виставу</h2>
+    <div class="shows">
+      <button class="show active" data-show="katyhoroshku">
+        <strong>Вистава 1</strong>
+        Котигорошко
+      </button>
+      <button class="show" data-show="try-molodtsi">
+        <strong>Вистава 2</strong>
+        Три молодці
+      </button>
+      <button class="show" data-show="vydatni-tantsiury">
+        <strong>Вистава 3</strong>
+        Видатні танцюристи
+      </button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2 id="seatTitle">🪑 Місця — Котигорошко</h2>
+    <div class="stage">🎭 СЦЕНА 🎭</div>
+
+    <div class="seats" id="seats">
+      <button class="seat" data-seat="1">1</button>
+      <button class="seat" data-seat="2">2</button>
+      <button class="seat" data-seat="3">3</button>
+      <button class="seat" data-seat="4">4</button>
+      <button class="seat" data-seat="5">5</button>
+      <div class="side-seats">
+        <button class="seat" data-seat="6">6</button>
+        <button class="seat" data-seat="7">7</button>
+        <button class="seat" data-seat="8">8</button>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span><i class="dot free"></i>Вільне</span>
+      <span><i class="dot taken"></i>Зайняте</span>
+      <span><i class="dot chosen"></i>Обране</span>
+    </div>
+
+    <div class="booking-form">
+      <input id="visitorName" maxlength="60" placeholder="Введи своє ім’я" autocomplete="name">
+      <button class="book-button" id="bookButton" disabled>Забронювати</button>
+    </div>
+    <p id="message" role="status" aria-live="polite"></p>
+  </section>
+
+  <footer><a href="/admin.html">Адмін</a></footer>
+</main>
+
+<script>
+  const shows = [
+    { id: "katyhoroshku", name: "Котигорошко" },
+    { id: "try-molodtsi", name: "Три молодці" },
+    { id: "vydatni-tantsiury", name: "Видатні танцюристи" }
+  ];
+
+  let current = shows[0];
+  let selectedSeat = null;
+  let bookedSeats = new Set();
+
+  const seatButtons = [...document.querySelectorAll(".seat")];
+  const bookButton = document.getElementById("bookButton");
+  const nameInput = document.getElementById("visitorName");
+  const message = document.getElementById("message");
+
+  function updateButton() {
+    bookButton.disabled = !selectedSeat || !nameInput.value.trim();
+  }
+
+  function showMessage(text, isError = false) {
+    message.textContent = text;
+    message.style.color = isError ? "#ff929b" : "#ffd166";
+  }
+
+  async function loadBookings() {
+    selectedSeat = null;
+    updateButton();
+    showMessage("Завантаження місць…");
+
+    try {
+      const response = await fetch(
+        `/api/bookings?show_id=${encodeURIComponent(current.id)}`,
+        { cache: "no-store" }
+      );
+      const data = await response.json();
+
+      if (!response.ok) throw new Error(data.error || "Не вдалося завантажити місця.");
+
+      bookedSeats = new Set((data.bookings || []).map(item => Number(item.seat_number)));
+      renderSeats();
+      showMessage("Обери вільне місце.");
+    } catch (error) {
+      showMessage(error.message || "Помилка з’єднання.", true);
+    }
+  }
+
+  function renderSeats() {
+    seatButtons.forEach(button => {
+      const number = Number(button.dataset.seat);
+      const taken = bookedSeats.has(number);
+
+      button.disabled = taken;
+      button.classList.toggle("selected", selectedSeat === number);
+      button.textContent = taken ? `${number} ✓` : String(number);
+      button.setAttribute("aria-label", `Місце ${number}${taken ? ", зайняте" : ", вільне"}`);
+    });
+  }
+
+  document.querySelectorAll(".show").forEach(button => {
+    button.addEventListener("click", () => {
+      document.querySelectorAll(".show").forEach(item => item.classList.remove("active"));
+      button.classList.add("active");
+
+      current = shows.find(show => show.id === button.dataset.show);
+      document.getElementById("seatTitle").textContent = `🪑 Місця — ${current.name}`;
+      loadBookings();
+    });
+  });
+
+  seatButtons.forEach(button => {
+    button.addEventListener("click", () => {
+      const number = Number(button.dataset.seat);
+      if (bookedSeats.has(number)) return;
+
+      selectedSeat = selectedSeat === number ? null : number;
+      renderSeats();
+      updateButton();
+      showMessage(selectedSeat ? `Обране місце №${selectedSeat}.` : "Місце не обрано.");
+    });
+  });
+
+  nameInput.addEventListener("input", updateButton);
+
+  bookButton.addEventListener("click", async () => {
+    const visitorName = nameInput.value.trim();
+
+    if (!selectedSeat || !visitorName) {
+      showMessage("Введи ім’я та обери місце.", true);
+      return;
+    }
+
+    bookButton.disabled = true;
+    showMessage("Зберігаємо бронювання…");
+
+    try {
+      const response = await fetch("/api/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          show_id: current.id,
+          seat_number: selectedSeat,
+          visitor_name: visitorName
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) throw new Error(data.error || "Не вдалося забронювати місце.");
+
+      const bookedNumber = selectedSeat;
+      selectedSeat = null;
+      nameInput.value = "";
+      updateButton();
+
+      await loadBookings();
+      showMessage(`Готово! Місце №${bookedNumber} заброньовано на виставу «${current.name}».`);
+    } catch (error) {
+      showMessage(error.message || "Помилка бронювання.", true);
+      await loadBookings();
+    } finally {
+      updateButton();
+    }
+  });
+
+  loadBookings();
+</script>
+</body>
+</html>
