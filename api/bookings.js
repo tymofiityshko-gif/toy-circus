@@ -1,8 +1,12 @@
+
 const SHOWS = new Set([
   "katyhoroshku",
   "try-molodtsi",
   "vydatni-tantsiury"
 ]);
+
+const TICKET_PRICE = 650;
+const PROMO_CODE = "CIRCUS2027";
 
 function send(res, status, data) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -32,18 +36,6 @@ module.exports = async (req, res) => {
       })()
     : (req.body || {});
 
-  const showId = String(
-    req.method === "GET"
-      ? (req.query?.show_id || "")
-      : (body.show_id || "")
-  );
-
-  if (!SHOWS.has(showId)) {
-    return send(res, 400, {
-      error: "Оберіть виставу зі списку."
-    });
-  }
-
   const baseUrl = url.replace(/\/$/, "");
   const headers = {
     apikey: key,
@@ -53,6 +45,14 @@ module.exports = async (req, res) => {
 
   try {
     if (req.method === "GET") {
+      const showId = String(req.query?.show_id || "");
+
+      if (!SHOWS.has(showId)) {
+        return send(res, 400, {
+          error: "Оберіть виставу зі списку."
+        });
+      }
+
       const query = new URLSearchParams({
         select: "seat_number",
         show_id: `eq.${showId}`,
@@ -67,65 +67,114 @@ module.exports = async (req, res) => {
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
-        return send(res, response.status, {
-          error: "Помилка читання бронювань. Перевір структуру таблиці bookings."
+        return send(res, 500, {
+          error: "Помилка читання бронювань. Перевір таблицю bookings."
         });
       }
 
       return send(res, 200, { bookings: data || [] });
     }
 
-    if (req.method === "POST") {
-      const seat = Number(body.seat_number);
-      const name = String(body.visitor_name || "").trim();
+    const visitorName = String(body.visitor_name || "").trim();
+    const promoCode = String(body.promo_code || "").trim();
+    const bookings = body.bookings;
+
+    if (visitorName.length < 1 || visitorName.length > 60) {
+      return send(res, 400, {
+        error: "Ім’я має містити від 1 до 60 символів."
+      });
+    }
+
+    if (!Array.isArray(bookings) || bookings.length < 1 || bookings.length > 24) {
+      return send(res, 400, {
+        error: "Додай від 1 до 24 квитків."
+      });
+    }
+
+    if (promoCode && promoCode !== PROMO_CODE) {
+      return send(res, 400, {
+        error: "Промокод неправильний."
+      });
+    }
+
+    const normalized = [];
+
+    for (const item of bookings) {
+      const showId = String(item?.show_id || "");
+      const seat = Number(item?.seat_number);
+
+      if (!SHOWS.has(showId)) {
+        return send(res, 400, {
+          error: "У кошику є невідома вистава."
+        });
+      }
 
       if (!Number.isInteger(seat) || seat < 1 || seat > 8) {
         return send(res, 400, {
-          error: "Неправильний номер місця."
+          error: "У кошику є неправильний номер місця."
         });
       }
 
-      if (name.length < 1 || name.length > 60) {
-        return send(res, 400, {
-          error: "Ім’я має містити від 1 до 60 символів."
-        });
-      }
-
-      const response = await fetch(`${baseUrl}/rest/v1/bookings`, {
-        method: "POST",
-        headers: {
-          ...headers,
-          Prefer: "return=minimal"
-        },
-        body: JSON.stringify({
-          show_id: showId,
-          seat_number: seat,
-          visitor_name: name
-        })
+      normalized.push({
+        show_id: showId,
+        seat_number: seat
       });
-
-      if (response.status === 409) {
-        return send(res, 409, {
-          error: "Це місце на цю виставу вже зайняте."
-        });
-      }
-
-      if (!response.ok) {
-        const errorText = await response.text();
-
-        if (errorText.includes("23505")) {
-          return send(res, 409, {
-            error: "Це місце на цю виставу вже зайняте."
-          });
-        }
-
-        return send(res, response.status, {
-          error: "Не вдалося зберегти бронювання. Перевір налаштування таблиці."
-        });
-      }
-
-      return send(res, 201, { ok: true });
     }
+
+    const unique = new Set(
+      normalized.map(x => `${x.show_id}:${x.seat_number}`)
+    );
+
+    if (unique.size !== normalized.length) {
+      return send(res, 400, {
+        error: "У кошику є повторювані місця."
+      });
+    }
+
+    const response = await fetch(
+      `${baseUrl}/rest/v1/rpc/create_circus_bookings`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          p_bookings: normalized,
+          p_visitor_name: visitorName,
+          p_promo_code: promoCode || null
+        })
+      }
+    );
+
+    const result = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      const errorCode = result?.code || "";
+
+      if (response.status === 409 || errorCode === "23505") {
+        return send(res, 409, {
+          error: "Одне з обраних місць уже зайняте. Онови місця та спробуй ще раз."
+        });
+      }
+
+      if (errorCode === "22023") {
+        return send(res, 400, {
+          error: "Перевір дані замовлення або промокод."
+        });
+      }
+
+      return send(res, 500, {
+        error: "Не вдалося зберегти бронювання. Перевір налаштування Supabase."
+      });
+    }
+
+    const data = Array.isArray(result) ? result[0] : result;
+
+    return send(res, 201, {
+      ok: true,
+      tickets: data?.tickets || [],
+      subtotal: data?.subtotal ?? normalized.length * TICKET_PRICE,
+      discount: data?.discount ?? 0,
+      total: data?.total ?? normalized.length * TICKET_PRICE
+    });
   } catch (error) {
     return send(res, 500, {
       error: "Помилка з’єднання з базою даних."
