@@ -1,4 +1,3 @@
-
 const SHOWS = new Set([
   "katyhoroshku",
   "try-molodtsi",
@@ -6,7 +5,11 @@ const SHOWS = new Set([
 ]);
 
 const TICKET_PRICE = 650;
-const PROMO_CODE = "CIRCUS2027";
+
+const PROMO_CODES = {
+  CIRCUS2027: 100,
+  CIRCUS2026: 10
+};
 
 function send(res, status, data) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -26,17 +29,23 @@ module.exports = async (req, res) => {
 
   if (req.method !== "GET" && req.method !== "POST") {
     res.setHeader("Allow", "GET, POST");
-    return send(res, 405, { error: "Метод не підтримується." });
+    return send(res, 405, {
+      error: "Метод не підтримується."
+    });
   }
 
   const body = typeof req.body === "string"
     ? (() => {
-        try { return JSON.parse(req.body); }
-        catch { return {}; }
+        try {
+          return JSON.parse(req.body);
+        } catch {
+          return {};
+        }
       })()
     : (req.body || {});
 
   const baseUrl = url.replace(/\/$/, "");
+
   const headers = {
     apikey: key,
     Authorization: `Bearer ${key}`,
@@ -44,6 +53,8 @@ module.exports = async (req, res) => {
   };
 
   try {
+    // ОТРИМАННЯ ЗАЙНЯТИХ МІСЦЬ
+
     if (req.method === "GET") {
       const showId = String(req.query?.show_id || "");
 
@@ -72,11 +83,18 @@ module.exports = async (req, res) => {
         });
       }
 
-      return send(res, 200, { bookings: data || [] });
+      return send(res, 200, {
+        bookings: data || []
+      });
     }
 
+    // ОФОРМЛЕННЯ БРОНЮВАННЯ
+
     const visitorName = String(body.visitor_name || "").trim();
-    const promoCode = String(body.promo_code || "").trim();
+    const promoCode = String(body.promo_code || "")
+      .trim()
+      .toUpperCase();
+
     const bookings = body.bookings;
 
     if (visitorName.length < 1 || visitorName.length > 60) {
@@ -85,13 +103,19 @@ module.exports = async (req, res) => {
       });
     }
 
-    if (!Array.isArray(bookings) || bookings.length < 1 || bookings.length > 24) {
+    if (
+      !Array.isArray(bookings) ||
+      bookings.length < 1 ||
+      bookings.length > 24
+    ) {
       return send(res, 400, {
         error: "Додай від 1 до 24 квитків."
       });
     }
 
-    if (promoCode && promoCode !== PROMO_CODE) {
+    // ПЕРЕВІРКА ПРОМОКОДУ
+
+    if (promoCode && !Object.prototype.hasOwnProperty.call(PROMO_CODES, promoCode)) {
       return send(res, 400, {
         error: "Промокод неправильний."
       });
@@ -121,6 +145,8 @@ module.exports = async (req, res) => {
       });
     }
 
+    // ПЕРЕВІРКА ПОВТОРІВ
+
     const unique = new Set(
       normalized.map(x => `${x.show_id}:${x.seat_number}`)
     );
@@ -131,6 +157,26 @@ module.exports = async (req, res) => {
       });
     }
 
+    // РОЗРАХУНОК ЗНИЖКИ НА СЕРВЕРІ
+
+    const subtotal = normalized.length * TICKET_PRICE;
+
+    const discountPercent = promoCode
+      ? PROMO_CODES[promoCode]
+      : 0;
+
+    const discount = Math.round(
+      subtotal * discountPercent / 100
+    );
+
+    const total = subtotal - discount;
+
+    // ЗБЕРЕЖЕННЯ БРОНЮВАННЯ В SUPABASE
+
+    // Промокод перевіряється тут, в API.
+    // У стару SQL-функцію передаємо null,
+    // щоб вона не відхиляла новий промокод.
+
     const response = await fetch(
       `${baseUrl}/rest/v1/rpc/create_circus_bookings`,
       {
@@ -139,7 +185,7 @@ module.exports = async (req, res) => {
         body: JSON.stringify({
           p_bookings: normalized,
           p_visitor_name: visitorName,
-          p_promo_code: promoCode || null
+          p_promo_code: null
         })
       }
     );
@@ -157,7 +203,7 @@ module.exports = async (req, res) => {
 
       if (errorCode === "22023") {
         return send(res, 400, {
-          error: "Перевір дані замовлення або промокод."
+          error: "Перевір дані замовлення."
         });
       }
 
@@ -166,15 +212,22 @@ module.exports = async (req, res) => {
       });
     }
 
-    const data = Array.isArray(result) ? result[0] : result;
+    const data = Array.isArray(result)
+      ? result[0]
+      : result;
+
+    // ПОВЕРТАЄМО ПРАВИЛЬНІ СУМИ
 
     return send(res, 201, {
       ok: true,
       tickets: data?.tickets || [],
-      subtotal: data?.subtotal ?? normalized.length * TICKET_PRICE,
-      discount: data?.discount ?? 0,
-      total: data?.total ?? normalized.length * TICKET_PRICE
+      subtotal,
+      discount,
+      total,
+      promo_code: promoCode || null,
+      discount_percent: discountPercent
     });
+
   } catch (error) {
     return send(res, 500, {
       error: "Помилка з’єднання з базою даних."
