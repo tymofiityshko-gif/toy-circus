@@ -8,7 +8,8 @@ const TICKET_PRICE = 650;
 
 const PROMO_CODES = {
   CIRCUS2027: 100,
-  CIRCUS2026: 10
+  CIRCUS2026: 10,
+  VITALII: 1
 };
 
 function send(res, status, data) {
@@ -165,9 +166,9 @@ module.exports = async (req, res) => {
       ? PROMO_CODES[promoCode]
       : 0;
 
-    const discount = Math.round(
-      subtotal * discountPercent / 100
-    );
+const discount = promoCode === "VITALII"
+  ? 1
+  : Math.round(subtotal * discountPercent / 100);
 
     const total = subtotal - discount;
 
