@@ -1,0 +1,87 @@
+
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Актори — Mega Circus</title>
+<style>
+body {
+  margin: 0;
+  padding: 25px;
+  background: #171126;
+  color: #fff8e8;
+  font-family: Arial, sans-serif;
+}
+h1 {
+  text-align: center;
+  color: #ffd166;
+}
+.actors {
+  max-width: 1000px;
+  margin: 30px auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(220px,1fr));
+  gap: 20px;
+}
+.actor {
+  background: #251b38;
+  border: 1px solid #604875;
+  border-radius: 16px;
+  padding: 15px;
+  text-align: center;
+}
+.actor img {
+  width: 100%;
+  height: 260px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.actor h2 { color: #ffd166; }
+.actor p { color: #c9bdd8; }
+a {
+  display: block;
+  width: fit-content;
+  margin: 25px auto;
+  padding: 13px 22px;
+  background: #ffd166;
+  color: #26172d;
+  text-decoration: none;
+  border-radius: 9px;
+  font-weight: bold;
+}
+</style>
+</head>
+<body>
+
+<h1>🎭 Актори Mega Circus</h1>
+<p style="text-align:center;color:#c9bdd8">
+Знайомтеся з нашою командою!
+</p>
+
+<div class="actors">
+
+  <div class="actor">
+    <img src="actors/actor1.jpg" alt="Актор 1">
+    <h2>Ім'я актора 1</h2>
+    <p>Роль у цирку</p>
+  </div>
+
+  <div class="actor">
+    <img src="actors/actor2.jpg" alt="Актор 2">
+    <h2>Ім'я актора 2</h2>
+    <p>Роль у цирку</p>
+  </div>
+
+  <div class="actor">
+    <img src="actors/actor3.jpg" alt="Актор 3">
+    <h2>Ім'я актора 3</h2>
+    <p>Роль у цирку</p>
+  </div>
+
+</div>
+
+<a href="index.html">← Повернутися на головну</a>
+
+</body>
+</html>
