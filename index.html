@@ -194,6 +194,16 @@ footer { text-align:center; color:var(--muted); margin:24px auto 0; }
 
     <h3>📜 Історія операцій</h3>
     <div id="walletHistory" class="hint">Операцій поки немає.</div>
+    <label for="resetWalletPassword">Пароль для скидання</label>
+<input type="password" id="resetWalletPassword" placeholder="Введи пароль">
+
+<button class="book-button" id="resetWalletButton"
+  type="button"
+  style="width:100%;margin-top:12px;background:#e84b5b;color:white">
+  🔒 Скинути баланс
+</button>
+
+<p id="resetWalletMessage"></p>
     <p class="hint">Це демонстраційний гаманець. Баланс зберігається лише в цьому браузері.</p>
   </section>
 </div>
@@ -385,7 +395,28 @@ function addWalletHistory(description,amount) {
   });
   wallet.history = wallet.history.slice(0,100);
 }
+document.getElementById("resetWalletButton").addEventListener("click", () => {
+  const password = document.getElementById("resetWalletPassword").value;
+  const result = document.getElementById("resetWalletMessage");
 
+  if (password !== "qwer1234") {
+    result.textContent = "❌ Неправильний пароль!";
+    result.style.color = "#ff929b";
+    return;
+  }
+
+  const oldBalance = wallet.balance;
+  wallet.balance = 0;
+
+  addWalletHistory("🔒 Скидання балансу", -oldBalance);
+  saveWallet();
+  renderWallet();
+  renderCart();
+
+  document.getElementById("resetWalletPassword").value = "";
+  result.textContent = "✅ Баланс скинуто!";
+  result.style.color = "#42bd83";
+});
 document.getElementById("topUpButton").addEventListener("click",() => {
   const input = document.getElementById("topUpAmount");
   const amount = Number(input.value);
