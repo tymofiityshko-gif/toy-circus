@@ -1,10 +1,18 @@
+
 const SHOWS = new Set([
   "katyhoroshku",
   "try-molodtsi",
   "vydatni-tantsiury"
 ]);
 
+const SHOW_NAMES = {
+  "katyhoroshku": "Котигорошко",
+  "try-molodtsi": "Три молодці",
+  "vydatni-tantsiury": "Видатні танцюристи"
+};
+
 const TICKET_PRICE = 650;
+const ADMIN_EMAIL = "tymofii.tyshko@gmail.com";
 
 const PROMO_CODES = {
   CIRCUS2027: 100,
@@ -16,6 +24,93 @@ function send(res, status, data) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
   return res.status(status).send(JSON.stringify(data));
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+async function sendBookingEmail(details) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.RESEND_FROM;
+
+  if (!apiKey || !from) {
+    console.error("Resend не налаштовано: відсутній RESEND_API_KEY або RESEND_FROM.");
+    return false;
+  }
+
+  const ticketsHtml = details.bookings.map(ticket => `
+    <li>
+      ${escapeHtml(SHOW_NAMES[ticket.show_id])} —
+      місце №${ticket.seat_number}
+    </li>
+  `).join("");
+
+  const ticketsText = details.bookings.map(ticket =>
+    `${SHOW_NAMES[ticket.show_id]} — місце №${ticket.seat_number}`
+  ).join("\n");
+
+  const promoText = details.promoCode
+    ? details.promoCode
+    : "Не використовувався";
+
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        from,
+        to: [ADMIN_EMAIL],
+        subject: "🎪 Нове бронювання — Mega Circus",
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto">
+            <h1>🎪 Mega Circus</h1>
+            <h2>Нове бронювання!</h2>
+            <p><b>Ім'я відвідувача:</b> ${escapeHtml(details.visitorName)}</p>
+            <p><b>Заброньовані місця:</b></p>
+            <ul>${ticketsHtml}</ul>
+            <hr>
+            <p>Сума до знижки: ${details.subtotal} грн</p>
+            <p>Знижка: ${details.discount} грн</p>
+            <p><b>Разом: ${details.total} грн</b></p>
+            <p>Промокод: ${escapeHtml(promoText)}</p>
+          </div>
+        `,
+        text: `Нове бронювання Mega Circus
+
+Ім'я: ${details.visitorName}
+
+Місця:
+${ticketsText}
+
+Сума до знижки: ${details.subtotal} грн
+Знижка: ${details.discount} грн
+Разом: ${details.total} грн
+Промокод: ${promoText}`
+      })
+    });
+
+    const result = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      console.error("Помилка Resend:", response.status, result);
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error("Не вдалося надіслати лист через Resend:", error);
+    return false;
+  }
 }
 
 module.exports = async (req, res) => {
@@ -116,7 +211,10 @@ module.exports = async (req, res) => {
 
     // ПЕРЕВІРКА ПРОМОКОДУ
 
-    if (promoCode && !Object.prototype.hasOwnProperty.call(PROMO_CODES, promoCode)) {
+    if (
+      promoCode &&
+      !Object.prototype.hasOwnProperty.call(PROMO_CODES, promoCode)
+    ) {
       return send(res, 400, {
         error: "Промокод неправильний."
       });
@@ -158,7 +256,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    // РОЗРАХУНОК ЗНИЖКИ НА СЕРВЕРІ
+    // РОЗРАХУНОК ЗНИЖКИ
 
     const subtotal = normalized.length * TICKET_PRICE;
 
@@ -166,17 +264,13 @@ module.exports = async (req, res) => {
       ? PROMO_CODES[promoCode]
       : 0;
 
-const discount = promoCode === "VITALII"
-  ? 1
-  : Math.round(subtotal * discountPercent / 100);
+    const discount = promoCode === "VITALII"
+      ? 1
+      : Math.round(subtotal * discountPercent / 100);
 
     const total = subtotal - discount;
 
-    // ЗБЕРЕЖЕННЯ БРОНЮВАННЯ В SUPABASE
-
-    // Промокод перевіряється тут, в API.
-    // У стару SQL-функцію передаємо null,
-    // щоб вона не відхиляла новий промокод.
+    // ЗБЕРЕЖЕННЯ В SUPABASE
 
     const response = await fetch(
       `${baseUrl}/rest/v1/rpc/create_circus_bookings`,
@@ -217,7 +311,18 @@ const discount = promoCode === "VITALII"
       ? result[0]
       : result;
 
-    // ПОВЕРТАЄМО ПРАВИЛЬНІ СУМИ
+    // НАДСИЛАННЯ ЛИСТА ПІСЛЯ УСПІШНОГО БРОНЮВАННЯ
+
+    const emailSent = await sendBookingEmail({
+      visitorName,
+      bookings: normalized,
+      subtotal,
+      discount,
+      total,
+      promoCode
+    });
+
+    // ВІДПОВІДЬ САЙТУ
 
     return send(res, 201, {
       ok: true,
@@ -226,10 +331,13 @@ const discount = promoCode === "VITALII"
       discount,
       total,
       promo_code: promoCode || null,
-      discount_percent: discountPercent
+      discount_percent: discountPercent,
+      email_sent: emailSent
     });
 
   } catch (error) {
+    console.error("Помилка API бронювання:", error);
+
     return send(res, 500, {
       error: "Помилка з’єднання з базою даних."
     });
