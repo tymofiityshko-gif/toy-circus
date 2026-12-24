@@ -161,11 +161,65 @@ footer { text-align:center; color:var(--muted); margin:24px auto 0; }
   .top-actions { top:8px; right:8px; gap:5px; }
   .top-button { padding:9px 10px; font-size:13px; }
 }
+.mail-button {
+  background: #75c9e8;
+  position: relative;
+}
+
+.mail-badge {
+  display: inline-block;
+  background: #e84b5b;
+  color: white;
+  border-radius: 20px;
+  padding: 2px 7px;
+  margin-left: 4px;
+  font-size: 11px;
+}
+
+.mail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mail-item {
+  background: #160f22;
+  border: 1px solid #604875;
+  border-radius: 12px;
+  padding: 13px;
+}
+
+.mail-item.unread {
+  border-color: var(--gold);
+}
+
+.mail-item h3 {
+  color: var(--gold);
+  margin: 0 0 8px;
+}
+
+.mail-item p {
+  white-space: pre-line;
+  line-height: 1.5;
+}
+
+.mail-item button {
+  background: var(--gold);
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 13px;
+  cursor: pointer;
+  font-weight: bold;
+}
 </style>
 </head>
 <body>
 
 <div class="top-actions">
+  <button class="top-button mail-button" id="openMail" type="button">
+  📬 Пошта
+  <small>Повідомлення <span class="mail-badge" id="mailBadge">0</span></small>
+</button>
   <button class="top-button wallet-button" id="openWallet" type="button">
     💰 Гаманець
     <small id="walletShortBalance">0 грн</small>
@@ -205,7 +259,15 @@ footer { text-align:center; color:var(--muted); margin:24px auto 0; }
     <p class="hint">Це демонстраційний гаманець. Баланс зберігається лише в цьому браузері.</p>
   </section>
 </div>
-
+  
+<div class="overlay" id="mailOverlay">
+  <section class="modal">
+    <button class="modal-close" id="closeMail" type="button">✕</button>
+    <h2>📬 Пошта Mega Circus</h2>
+    <p class="hint">Тут зберігаються твої повідомлення.</p>
+    <div class="mail-list" id="mailList"></div>
+  </section>
+</div>
 <div id="cartOverlay" class="cart-overlay"></div>
 
 <main>
