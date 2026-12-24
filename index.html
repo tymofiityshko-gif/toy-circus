@@ -198,9 +198,42 @@ footer { text-align:center; color:var(--muted); margin:24px auto 0; }
   .top-button small { font-size:10px; }
   .sound-control { left:8px; bottom:8px; }
 }
+
+.settings-button { position:fixed; top:14px; left:16px; z-index:1001; border:1px solid #80629a; border-radius:10px; padding:11px 14px; background:#352447; color:var(--text); cursor:pointer; font-weight:bold; box-shadow:0 5px 18px #0005; }
+.settings-overlay { position:fixed; inset:0; z-index:10002; display:none; align-items:center; justify-content:center; padding:20px; background:#100b1dcc; }
+.settings-overlay.open { display:flex; }
+.settings-card { width:min(100%,420px); padding:24px; border:1px solid #80629a; border-radius:18px; background:#251b38; box-shadow:0 18px 60px #0009; }
+.settings-card h2 { margin:0 0 16px; }
+.settings-card select { width:100%; padding:12px; border-radius:9px; border:1px solid #8a719e; background:#160f22; color:white; font-size:1rem; }
+.settings-actions { display:flex; gap:10px; margin-top:18px; }
+.settings-actions button { flex:1; }
+@media(max-width:520px) { .settings-button { top:8px; left:8px; padding:9px 10px; font-size:12px; } .top-actions { right:8px; } }
+.name-gate { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:20px; background:#100b1dcc; }
+.name-gate.hidden { display:none; }
+.name-card { width:min(100%,420px); padding:26px; border:1px solid #80629a; border-radius:18px; background:#251b38; box-shadow:0 18px 60px #0009; text-align:center; }
+.name-card h2 { margin:0 0 10px; }
+.name-card p { color:var(--muted); }
+.name-card input { width:100%; margin:12px 0; padding:14px; border:1px solid #80629a; border-radius:9px; background:#171126; color:var(--text); font-size:1rem; }
+.name-card button { width:100%; }
 </style>
 </head>
 <body>
+
+<button class="settings-button" id="openSettings" type="button">⚙️ Налаштування</button>
+<div class="settings-overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <section class="settings-card">
+    <h2 id="settingsTitle">⚙️ Налаштування</h2>
+    <label for="settingsName">Твоє ім’я</label>
+    <input id="settingsName" maxlength="60" autocomplete="given-name" placeholder="Введи ім’я">
+    <label for="settingsLanguage">Мова сайту</label>
+    <select id="settingsLanguage"><option value="uk">Українська</option><option value="en">English</option></select>
+    <div class="settings-actions">
+      <button class="book-button" id="saveSettings" type="button">Зберегти</button>
+      <button class="book-button" id="closeSettings" type="button" style="background:#806b91;color:white">Закрити</button>
+    </div>
+    <p class="hint" id="settingsMessage" aria-live="polite"></p>
+  </section>
+</div>
 
 <div class="top-actions">
   <button class="top-button mail-button" id="openMail" type="button">
@@ -325,14 +358,22 @@ footer { text-align:center; color:var(--muted); margin:24px auto 0; }
   <label for="promo">Промокод</label>
   <input id="promo" maxlength="40" placeholder="Введи промокод" autocomplete="off">
   <p id="promoStatus" class="promo-status" aria-live="polite"></p>
-  <label for="visitorName">Ім’я для бронювання</label>
-  <input id="visitorName" maxlength="60" placeholder="Введи своє ім’я" autocomplete="name">
+  <input id="visitorName" type="hidden" autocomplete="name">
   <button class="book-button" id="checkoutButton" style="width:100%;margin-top:15px" disabled>
     Оплатити з гаманця та забронювати
   </button>
   <p id="checkoutMessage" role="status" aria-live="polite"></p>
   <p class="hint">Оплата здійснюється віртуальними коштами гаманця. Справжні платежі не проводяться.</p>
 </aside>
+
+<div class="name-gate" id="nameGate" role="dialog" aria-modal="true" aria-labelledby="nameGateTitle">
+  <form class="name-card" id="nameGateForm">
+    <h2 id="nameGateTitle">🎪 Вітаємо в Mega Circus!</h2>
+    <p>Як тебе звати? Введи ім’я один раз — під час покупки квитків повторно запитувати його не будемо.</p>
+    <input id="firstVisitName" maxlength="60" placeholder="Твоє ім’я" autocomplete="given-name" required>
+    <button class="book-button" type="submit">Продовжити</button>
+  </form>
+</div>
 
 <script>
 const SHOWS = [
@@ -558,6 +599,57 @@ document.getElementById("mailOverlay").addEventListener("click", event => {
 const seatButtons = [...document.querySelectorAll(".seat")];
 const addButton = document.getElementById("addButton");
 const nameInput = document.getElementById("visitorName");
+const SAVED_VISITOR_NAME_KEY = "megaCircusVisitorName_v1";
+const nameGate = document.getElementById("nameGate");
+const firstVisitName = document.getElementById("firstVisitName");
+let savedVisitorName = "";
+try { savedVisitorName = (localStorage.getItem(SAVED_VISITOR_NAME_KEY) || "").trim(); } catch (error) {}
+if (savedVisitorName) {
+  nameInput.value = savedVisitorName;
+  nameGate.classList.add("hidden");
+} else {
+  nameGate.classList.remove("hidden");
+}
+document.getElementById("nameGateForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const enteredName = firstVisitName.value.trim();
+  if (!enteredName) { firstVisitName.focus(); return; }
+  savedVisitorName = enteredName;
+  nameInput.value = enteredName;
+  try { localStorage.setItem(SAVED_VISITOR_NAME_KEY, enteredName); } catch (error) {}
+  nameGate.classList.add("hidden");
+  updateButtons();
+});
+// Налаштування імені та мови Mega Circus.
+const settingsOverlay = document.getElementById("settingsOverlay");
+const settingsName = document.getElementById("settingsName");
+const settingsLanguage = document.getElementById("settingsLanguage");
+const SAVED_LANGUAGE_KEY = "megaCircusLanguage_v1";
+let currentLanguage = "uk";
+try { currentLanguage = localStorage.getItem(SAVED_LANGUAGE_KEY) || "uk"; } catch (error) {}
+settingsLanguage.value = currentLanguage;
+function openSettings() {
+  settingsName.value = nameInput.value || savedVisitorName;
+  settingsLanguage.value = currentLanguage;
+  settingsOverlay.classList.add("open");
+}
+function closeSettings() { settingsOverlay.classList.remove("open"); }
+document.getElementById("openSettings").addEventListener("click", openSettings);
+document.getElementById("closeSettings").addEventListener("click", closeSettings);
+settingsOverlay.addEventListener("click", event => { if (event.target === settingsOverlay) closeSettings(); });
+document.getElementById("saveSettings").addEventListener("click", () => {
+  const nextName = settingsName.value.trim();
+  if (!nextName) { settingsName.focus(); document.getElementById("settingsMessage").textContent = "Введи ім’я."; return; }
+  savedVisitorName = nextName;
+  nameInput.value = nextName;
+  try { localStorage.setItem(SAVED_VISITOR_NAME_KEY, nextName); } catch (error) {}
+  currentLanguage = settingsLanguage.value;
+  try { localStorage.setItem(SAVED_LANGUAGE_KEY, currentLanguage); } catch (error) {}
+  document.documentElement.lang = currentLanguage;
+  document.getElementById("settingsMessage").textContent = currentLanguage === "en" ? "Settings saved." : "Налаштування збережено.";
+  updateButtons();
+});
+
 const message = document.getElementById("message");
 const checkoutButton = document.getElementById("checkoutButton");
 const checkoutMessage = document.getElementById("checkoutMessage");
@@ -919,7 +1011,6 @@ checkoutButton.addEventListener("click",async () => {
     const savedCount = cart.length;
     cart = [];
     promoInput.value = "";
-    nameInput.value = "";
 
     renderWallet();
     renderCart();
