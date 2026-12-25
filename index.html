@@ -1,0 +1,1151 @@
+
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mega Circus — квитки</title>
+<style>
+:root {
+  --bg:#171126; --panel:#251b38; --gold:#ffd166;
+  --text:#fff8e8; --muted:#c9bdd8;
+  --red:#e84b5b; --green:#42bd83;
+  --vip:#d9a928; --standard:#287bd1;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; padding:90px 16px 30px;
+  min-height:100vh;
+  background:radial-gradient(circle at top,#49305d,var(--bg) 65%);
+  color:var(--text); font-family:Arial,sans-serif;
+}
+main { max-width:850px; margin:auto; }
+header { text-align:center; margin-bottom:28px; }
+h1 { color:var(--gold); font-size:clamp(2rem,7vw,3.2rem); margin:0 0 8px; }
+header p,.hint { color:var(--muted); }
+.panel {
+  background:var(--panel); border:1px solid #604875;
+  border-radius:18px; padding:20px; margin-bottom:20px;
+  box-shadow:0 12px 35px #0004;
+}
+h2 { margin-top:0; color:var(--gold); text-align:center; }
+.shows { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
+.show {
+  border:2px solid #755b8d; border-radius:12px;
+  background:#352447; color:var(--text); padding:16px;
+  cursor:pointer; font-size:1rem; text-align:left; min-height:78px;
+}
+.show strong { display:block; color:var(--gold); margin-bottom:6px; }
+.show.active { border-color:var(--gold); background:#4b345e; }
+.stage {
+  margin:20px auto; max-width:520px; padding:13px;
+  text-align:center; color:#25152d; font-weight:bold;
+  letter-spacing:2px;
+  background:linear-gradient(90deg,#e9a94e,#ffe5a3,#e9a94e);
+  border-radius:10px;
+}
+.seats {
+  display:grid; grid-template-columns:repeat(5,minmax(42px,1fr)) 58px;
+  gap:10px; max-width:520px; margin:auto;
+}
+.seat {
+  min-height:54px; border:0; border-radius:10px;
+  background:var(--standard); color:#ffffff;
+  font-weight:bold; font-size:1rem; cursor:pointer;
+}
+.seat.vip { background:var(--vip); color:#24172c; }
+.seat.standard { background:var(--standard); color:#ffffff; }
+.seat:disabled { background:#77717d; color:#eee; cursor:not-allowed; }
+.seat.selected { outline:3px solid #ffffff; filter:brightness(1.18); }
+.side-seats {
+  grid-column:6; grid-row:1/span 5;
+  display:flex; flex-direction:column; gap:10px;
+}
+.side-seats .seat { flex:1; }
+.legend {
+  display:flex; flex-wrap:wrap; justify-content:center;
+  gap:18px; margin-top:18px; color:var(--muted); font-size:.9rem;
+}
+.dot { display:inline-block; width:12px; height:12px; border-radius:4px; margin-right:5px; }
+.vip-dot { background:var(--vip); }
+.standard-dot { background:var(--standard); }
+.free { background:var(--green); }
+.taken { background:#77717d; }
+.chosen { background:#f0b94c; }
+.book-button {
+  border:0; border-radius:9px; padding:13px 20px;
+  background:var(--gold); color:#26172d; font-weight:bold; cursor:pointer;
+}
+.book-button:disabled { opacity:.5; cursor:not-allowed; }
+input {
+  width:100%; padding:13px; border-radius:9px;
+  border:1px solid #8a719e; background:#160f22;
+  color:white; font-size:1rem;
+}
+label { display:block; margin:14px 0 7px; font-weight:bold; }
+.summary { background:#160f22; padding:15px; border-radius:12px; line-height:1.9; margin-top:15px; }
+.total { font-size:1.5rem; color:var(--gold); font-weight:bold; }
+#message,#checkoutMessage { min-height:24px; margin:14px 0 0; text-align:center; color:var(--gold); }
+footer { text-align:center; color:var(--muted); margin:24px auto 0; }
+
+.top-actions {
+  position:fixed; top:14px; right:16px; z-index:1001;
+  display:flex; align-items:center; gap:9px;
+}
+.top-button {
+  border:0; border-radius:12px; padding:11px 15px;
+  background:var(--gold); color:#26172d;
+  font-size:15px; font-weight:bold; cursor:pointer;
+  box-shadow:0 5px 20px #0005;
+}
+.wallet-button { background:#b9a2ef; }
+.mail-button { background:#75c9e8; }
+.top-button small { display:block; font-size:11px; font-weight:normal; margin-top:3px; }
+.sound-control {
+  position:fixed; left:16px; bottom:16px; z-index:1001;
+  display:flex; align-items:center; gap:10px;
+  padding:10px 14px; border:1px solid #80649a; border-radius:14px;
+  background:#251b38ee; color:var(--text); box-shadow:0 5px 20px #0006;
+  width:min(310px,calc(100vw - 32px));
+}
+.sound-control label { margin:0; white-space:nowrap; font-size:14px; }
+.sound-control input[type="range"] { flex:1; min-width:60px; accent-color:var(--gold); padding:0; cursor:pointer; }
+#soundLevel { min-width:38px; text-align:right; color:var(--gold); font-size:13px; }
+#cartBadge,.mail-badge {
+  display:inline-block; background:var(--red); color:white;
+  border-radius:20px; padding:3px 8px; margin-left:4px;
+}
+.mail-badge { font-size:11px; }
+.overlay {
+  position:fixed; inset:0; z-index:1002;
+  background:#000a; display:none; align-items:center;
+  justify-content:center; padding:15px;
+}
+.overlay.open { display:flex; }
+.modal {
+  width:min(440px,100%); max-height:90vh; overflow:auto;
+  background:#251b38; border:1px solid #604875;
+  border-radius:18px; padding:22px;
+  box-shadow:0 15px 45px #0008;
+}
+.modal h2 { margin-top:12px; }
+.modal-close {
+  float:right; border:0; border-radius:8px;
+  padding:8px 12px; background:var(--red);
+  color:white; cursor:pointer;
+}
+.balance-card {
+  background:#160f22; border:1px solid #604875;
+  border-radius:14px; padding:18px; text-align:center; margin:18px 0;
+}
+.balance-number { font-size:2rem; font-weight:bold; color:var(--gold); }
+.history-item {
+  display:flex; justify-content:space-between; gap:10px;
+  padding:10px 0; border-bottom:1px solid #604875;
+  font-size:.9rem;
+}
+.positive { color:var(--green); }
+.negative { color:#ff929b; }
+.cart-drawer {
+  position:fixed; top:0; right:0; width:min(430px,92vw);
+  height:100vh; overflow-y:auto; background:#251b38;
+  border-left:1px solid #604875; padding:24px;
+  z-index:1003; transform:translateX(105%);
+  transition:transform .35s ease; box-shadow:-10px 0 35px #0006;
+}
+.cart-drawer.open { transform:translateX(0); }
+.cart-overlay {
+  position:fixed; inset:0; background:#0009; z-index:1002;
+  opacity:0; visibility:hidden; transition:.3s;
+}
+.cart-overlay.open { opacity:1; visibility:visible; }
+.cart-close {
+  float:right; background:var(--red); color:white;
+  border:0; border-radius:8px; padding:9px 13px; cursor:pointer;
+}
+.cart-drawer h2 { padding-top:42px; }
+.cart-item {
+  display:flex; justify-content:space-between; align-items:center;
+  gap:12px; padding:12px 0; border-bottom:1px solid #604875;
+}
+.cart-item button {
+  background:var(--red); color:white; border:0;
+  border-radius:8px; padding:8px 10px; cursor:pointer;
+}
+.promo-status { min-height:20px; font-size:.85rem; margin:7px 0; }
+
+.mail-list { display:flex; flex-direction:column; gap:10px; }
+.mail-item {
+  background:#160f22; border:1px solid #604875;
+  border-radius:12px; padding:13px;
+}
+.mail-item.unread { border-color:var(--gold); }
+.mail-item h3 { color:var(--gold); margin:0 0 8px; }
+.mail-item p { white-space:pre-line; line-height:1.5; }
+.mail-item button {
+  background:var(--gold); border:0; border-radius:8px;
+  padding:9px 13px; cursor:pointer; font-weight:bold;
+}
+.mail-date { color:var(--muted); font-size:.8rem; }
+
+@media(max-width:520px) {
+  body { padding-top:90px; }
+  .panel { padding:14px; }
+  .seats { gap:6px; grid-template-columns:repeat(5,minmax(32px,1fr)) 46px; }
+  .seat { min-height:46px; }
+  .top-actions { top:8px; right:8px; gap:5px; }
+  .top-button { padding:9px 10px; font-size:12px; }
+  .top-button small { font-size:10px; }
+  .sound-control { left:8px; bottom:8px; }
+}
+
+.settings-button { position:fixed; top:14px; left:16px; z-index:1001; border:1px solid #80629a; border-radius:10px; padding:11px 14px; background:#352447; color:var(--text); cursor:pointer; font-weight:bold; box-shadow:0 5px 18px #0005; }
+.settings-overlay { position:fixed; inset:0; z-index:10002; display:none; align-items:center; justify-content:center; padding:20px; background:#100b1dcc; }
+.settings-overlay.open { display:flex; }
+.settings-card { width:min(100%,420px); padding:24px; border:1px solid #80629a; border-radius:18px; background:#251b38; box-shadow:0 18px 60px #0009; }
+.settings-card h2 { margin:0 0 16px; }
+.settings-card select { width:100%; padding:12px; border-radius:9px; border:1px solid #8a719e; background:#160f22; color:white; font-size:1rem; }
+.settings-actions { display:flex; gap:10px; margin-top:18px; }
+.settings-actions button { flex:1; }
+@media(max-width:520px) { .settings-button { top:8px; left:8px; padding:9px 10px; font-size:12px; } .top-actions { right:8px; } }
+.name-gate { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:20px; background:#100b1dcc; }
+.name-gate.hidden { display:none; }
+.name-card { width:min(100%,420px); padding:26px; border:1px solid #80629a; border-radius:18px; background:#251b38; box-shadow:0 18px 60px #0009; text-align:center; }
+.name-card h2 { margin:0 0 10px; }
+.name-card p { color:var(--muted); }
+.name-card input { width:100%; margin:12px 0; padding:14px; border:1px solid #80629a; border-radius:9px; background:#171126; color:var(--text); font-size:1rem; }
+.name-card button { width:100%; }
+</style>
+</head>
+<body>
+
+<button class="settings-button" id="openSettings" type="button">⚙️ Налаштування</button>
+<div class="settings-overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <section class="settings-card">
+    <h2 id="settingsTitle">⚙️ Налаштування</h2>
+    <label for="settingsName">Твоє ім’я</label>
+    <input id="settingsName" maxlength="60" autocomplete="given-name" placeholder="Введи ім’я">
+    <label for="settingsLanguage">Мова сайту</label>
+    <select id="settingsLanguage"><option value="uk">Українська</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="ja">日本語</option><option value="zh-CN">简体中文</option><option value="es">Español</option><option value="pl">Polski</option><option value="pt">Português</option><option value="ko">한국어</option></select>
+    <label for="settingsCurrency" id="currencyLabel" style="display:block;margin-top:14px">Валюта відображення</label>
+    <select id="settingsCurrency"><option value="UAH">₴ Гривня (UAH)</option><option value="USD">$ Долар США (USD)</option><option value="EUR">€ Євро (EUR)</option></select>
+    <p class="hint" id="currencyRateNote" style="margin-top:8px">Орієнтовний курс НБУ на 25.12.2026. Віртуальний гаманець і оплата залишаються у гривнях.</p>
+    <div class="settings-actions">
+      <button class="book-button" id="saveSettings" type="button">Зберегти</button>
+      <button class="book-button" id="closeSettings" type="button" style="background:#806b91;color:white">Закрити</button>
+    </div>
+    <p class="hint" id="settingsMessage" aria-live="polite"></p>
+  </section>
+</div>
+
+<div class="top-actions">
+  <button class="top-button mail-button" id="openMail" type="button">
+    📬 Пошта
+    <small>Повідомлення <span class="mail-badge" id="mailBadge">0</span></small>
+  </button>
+  <button class="top-button wallet-button" id="openWallet" type="button">
+    💰 Гаманець
+    <small id="walletShortBalance">0 грн</small>
+  </button>
+  <button class="top-button" id="openCart" type="button">
+    🛒 Кошик <span id="cartBadge">0</span>
+  </button>
+</div>
+
+<div class="sound-control" aria-label="Налаштування гучності звуків">
+  <label for="soundVolume">🔊 Звук</label>
+  <input id="soundVolume" type="range" min="0" max="100" step="1" value="70" aria-label="Гучність звуків">
+  <span id="soundLevel">70%</span>
+</div>
+
+<div class="overlay" id="walletOverlay">
+  <section class="modal">
+    <button class="modal-close" id="closeWallet" type="button">✕</button>
+    <h2>💰 Мій гаманець</h2>
+    <div class="balance-card">
+      <div>Доступний баланс</div>
+      <div class="balance-number" id="walletBalance">0 грн</div>
+      <small class="hint">Віртуальні кошти Mega Circus</small>
+    </div>
+    <label for="topUpAmount">Сума поповнення (грн)</label>
+    <input id="topUpAmount" type="number" min="1" max="100000" step="1" placeholder="Наприклад, 1000">
+    <button class="book-button" id="topUpButton" type="button" style="width:100%;margin-top:12px">
+      ＋ Поповнити гаманець
+    </button>
+    <p id="walletMessage" aria-live="polite"></p>
+    <h3>📜 Історія операцій</h3>
+    <div id="walletHistory" class="hint">Операцій поки немає.</div>
+    <button class="book-button" id="resetWalletButton" type="button"
+      style="width:100%;margin-top:12px;background:#e84b5b;color:white">
+      🔒 Скинути баланс
+    </button>
+    <p id="resetWalletMessage"></p>
+    <p class="hint">Це демонстраційний гаманець. Баланс зберігається лише в цьому браузері.</p>
+  </section>
+</div>
+
+<div class="overlay" id="mailOverlay">
+  <section class="modal">
+    <button class="modal-close" id="closeMail" type="button">✕</button>
+    <h2>📬 Пошта Mega Circus</h2>
+    <p class="hint">Тут зберігаються твої повідомлення.</p>
+    <div class="mail-list" id="mailList"></div>
+  </section>
+</div>
+
+<div id="cartOverlay" class="cart-overlay"></div>
+
+<main>
+<header>
+  <h1>🎪 Mega Circus</h1>
+  <p>Обери виставу, забронюй місця та збери свій кошик!</p>
+</header>
+
+<section class="panel">
+  <h2>🎟️ Обери виставу</h2>
+  <div class="shows">
+    <button class="show active" data-show="katyhoroshku"><strong>Вистава 1</strong>Котигорошко</button>
+    <button class="show" data-show="try-molodtsi"><strong>Вистава 2</strong>Три молодці</button>
+    <button class="show" data-show="vydatni-tantsiury"><strong>Вистава 3</strong>Видатні танцюристи</button>
+  </div>
+</section>
+
+<section class="panel">
+  <h2 id="seatTitle">🪑 Місця — Котигорошко</h2>
+  <div class="seats" id="seats">
+    <button class="seat" data-seat="1">1</button>
+    <button class="seat" data-seat="2">2</button>
+    <button class="seat" data-seat="3">3</button>
+    <button class="seat" data-seat="4">4</button>
+    <button class="seat" data-seat="5">5</button>
+    <div class="side-seats">
+      <button class="seat" data-seat="6">6</button>
+      <button class="seat" data-seat="7">7</button>
+      <button class="seat" data-seat="8">8</button>
+    </div>
+  </div>
+  <div class="stage">🎪 СЦЕНА 🎪</div>
+  <div class="legend">
+    <span><i class="dot vip-dot"></i>VIP №1–5</span>
+    <span><i class="dot standard-dot"></i>Звичайне №6–8</span>
+    <span><i class="dot taken"></i>Зайняте</span>
+    <span><i class="dot chosen"></i>Обране</span>
+  </div>
+  <div style="margin-top:20px">
+    <button class="book-button" id="addButton" disabled style="width:100%">
+      ＋ Додати місце в кошик
+    </button>
+  </div>
+  <p id="message" role="status" aria-live="polite">Завантаження місць…</p>
+</section>
+</main>
+
+<br><br>
+<a href="actors.html" class="book-button" style="display:inline-block;text-decoration:none">
+  🎭 Наші актори
+</a>
+<footer>🎪 Mega Circus · До зустрічі на виставі!</footer>
+
+<aside class="cart-drawer" id="cartDrawer" aria-label="Кошик">
+  <button class="cart-close" id="closeCart" type="button">✕ Закрити</button>
+  <h2>🛒 Мій кошик</h2>
+  <div id="cartItems">Кошик поки порожній.</div>
+  <div class="summary">
+    Кількість квитків: <b id="cartCount">0</b><br>
+    VIP (місця 1–5): <b id="vipPriceLabel">800 ₴</b><br>
+    Звичайні (місця 6–8): <b id="standardPriceLabel">650 ₴</b><br>
+    Сума: <b id="subtotal">0 грн</b><br>
+    Знижка: <b id="discount">0 грн</b><br>
+    До сплати: <span class="total" id="total">0 грн</span>
+  </div>
+  <label for="promo">Промокод</label>
+  <input id="promo" maxlength="40" placeholder="Введи промокод" autocomplete="off">
+  <p id="promoStatus" class="promo-status" aria-live="polite"></p>
+  <input id="visitorName" type="hidden" autocomplete="name">
+  <button class="book-button" id="checkoutButton" style="width:100%;margin-top:15px" disabled>
+    Оплатити з гаманця та забронювати
+  </button>
+  <p id="checkoutMessage" role="status" aria-live="polite"></p>
+  <p class="hint">Оплата здійснюється віртуальними коштами гаманця. Справжні платежі не проводяться.</p>
+</aside>
+
+<div class="name-gate" id="nameGate" role="dialog" aria-modal="true" aria-labelledby="nameGateTitle">
+  <form class="name-card" id="nameGateForm">
+    <h2 id="nameGateTitle">🎪 Вітаємо в Mega Circus!</h2>
+    <p>Як тебе звати? Введи ім’я один раз — під час покупки квитків повторно запитувати його не будемо.</p>
+    <input id="firstVisitName" maxlength="60" placeholder="Твоє ім’я" autocomplete="given-name" required>
+    <button class="book-button" type="submit">Продовжити</button>
+  </form>
+</div>
+
+<script>
+const SHOWS = [
+  {id:"katyhoroshku",name:"Котигорошко"},
+  {id:"try-molodtsi",name:"Три молодці"},
+  {id:"vydatni-tantsiury",name:"Видатні танцюристи"}
+];
+
+const VIP_PRICE = 800;
+const STANDARD_PRICE = 650;
+
+// Звуки Mega Circus — генеруються браузером, окремі аудіофайли не потрібні.
+let circusAudioContext = null;
+let circusVolume = 0.7;
+try {
+  const savedVolume = localStorage.getItem("megaCircusSoundVolume_v1");
+  if (savedVolume !== null && Number.isFinite(Number(savedVolume))) {
+    circusVolume = Math.max(0, Math.min(1, Number(savedVolume)));
+  }
+} catch (error) {}
+
+function updateSoundControl() {
+  const slider = document.getElementById("soundVolume");
+  const level = document.getElementById("soundLevel");
+  if (!slider || !level) return;
+  slider.value = String(Math.round(circusVolume * 100));
+  level.textContent = circusVolume === 0 ? "Вимкнено" : `${Math.round(circusVolume * 100)}%`;
+}
+
+function playCircusTone(frequency, startTime, duration, volume = 0.07, type = "sine") {
+  if (circusVolume <= 0) return;
+  volume *= circusVolume;
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!circusAudioContext) circusAudioContext = new AudioContextClass();
+    if (circusAudioContext.state === "suspended") circusAudioContext.resume();
+
+    const oscillator = circusAudioContext.createOscillator();
+    const gain = circusAudioContext.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, startTime);
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    oscillator.connect(gain);
+    gain.connect(circusAudioContext.destination);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration + 0.02);
+  } catch (error) {
+    // Якщо браузер не підтримує звук, сайт продовжує працювати без нього.
+  }
+}
+
+function playSeatSound() {
+  if (!window.AudioContext && !window.webkitAudioContext) return;
+  const now = circusAudioContext ? circusAudioContext.currentTime : 0;
+  playCircusTone(660, now, 0.11, 0.045, "sine");
+  playCircusTone(880, now + 0.07, 0.13, 0.04, "sine");
+}
+
+function playPurchaseSound() {
+  if (!window.AudioContext && !window.webkitAudioContext) return;
+  const now = circusAudioContext ? circusAudioContext.currentTime : 0;
+  [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
+    playCircusTone(frequency, now + index * 0.14, 0.24, 0.055, "triangle");
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  updateSoundControl();
+  const slider = document.getElementById("soundVolume");
+  if (slider) {
+    slider.addEventListener("input", () => {
+      circusVolume = Math.max(0, Math.min(1, Number(slider.value) / 100));
+      updateSoundControl();
+      try { localStorage.setItem("megaCircusSoundVolume_v1", String(circusVolume)); } catch (error) {}
+    });
+  }
+});
+
+// Короткий звук для всіх кнопок. Кнопка оформлення замовлення виключена,
+// щоб після успішної покупки залишався окремий святковий звук.
+document.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button || button.id === "checkoutButton" || button.disabled) return;
+  playSeatSound();
+}, true);
+
+function seatPrice(seatNumber) {
+  return seatNumber <= 5 ? VIP_PRICE : STANDARD_PRICE;
+}
+
+function seatType(seatNumber) {
+  return seatNumber <= 5 ? "VIP" : "Звичайне";
+}
+const WALLET_KEY = "megaCircusWallet_v1";
+const MAIL_KEY = "megaCircusInbox_v1";
+
+let current = SHOWS[0];
+let selectedSeat = null;
+let bookedSeats = new Set();
+let cart = [];
+let loadingSeats = false;
+
+function loadWallet() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(WALLET_KEY) || "{}");
+    return {
+      balance: Number.isFinite(saved.balance) && saved.balance >= 0 ? saved.balance : 0,
+      history: Array.isArray(saved.history) ? saved.history.slice(0,100) : []
+    };
+  } catch {
+    return {balance:0,history:[]};
+  }
+}
+
+let wallet = loadWallet();
+
+function saveWallet() {
+  localStorage.setItem(WALLET_KEY, JSON.stringify(wallet));
+}
+
+/* ВНУТРІШНЯ ПОШТА */
+
+function loadMail() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(MAIL_KEY) || "[]");
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+let mailMessages = loadMail();
+
+function saveMail() {
+  localStorage.setItem(MAIL_KEY, JSON.stringify(mailMessages));
+}
+
+function addMail(title, text) {
+  mailMessages.unshift({
+    id: Date.now() + Math.random(),
+    title,
+    text,
+    date: new Date().toLocaleString("uk-UA"),
+    unread: true,
+    opened: false
+  });
+
+  mailMessages = mailMessages.slice(0,100);
+  saveMail();
+  renderMail();
+}
+
+function renderMail() {
+  const list = document.getElementById("mailList");
+  const badge = document.getElementById("mailBadge");
+
+  const unreadCount = mailMessages.filter(item => item.unread).length;
+  badge.textContent = unreadCount;
+  badge.style.display = unreadCount ? "inline-block" : "none";
+
+  list.replaceChildren();
+
+  if (mailMessages.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "📭 Поки що повідомлень немає.";
+    list.append(empty);
+    return;
+  }
+
+  mailMessages.forEach(item => {
+    const card = document.createElement("article");
+    card.className = "mail-item" + (item.unread ? " unread" : "");
+
+    const title = document.createElement("h3");
+    title.textContent = (item.unread ? "🔵 " : "") + item.title;
+
+    const date = document.createElement("div");
+    date.className = "mail-date";
+    date.textContent = item.date;
+
+    const content = document.createElement("p");
+    content.textContent = item.text;
+    content.hidden = !item.opened;
+
+    const openButton = document.createElement("button");
+    openButton.type = "button";
+    openButton.textContent = item.opened ? "Закрити" : "Відкрити";
+
+    openButton.addEventListener("click", () => {
+      item.unread = false;
+      item.opened = !item.opened;
+      saveMail();
+      renderMail();
+    });
+
+    card.append(title, date, content, openButton);
+    list.append(card);
+  });
+}
+
+function openMail() {
+  document.getElementById("mailOverlay").classList.add("open");
+  renderMail();
+}
+
+function closeMail() {
+  document.getElementById("mailOverlay").classList.remove("open");
+}
+
+document.getElementById("openMail").addEventListener("click", openMail);
+document.getElementById("closeMail").addEventListener("click", closeMail);
+
+document.getElementById("mailOverlay").addEventListener("click", event => {
+  if (event.target.id === "mailOverlay") closeMail();
+});
+
+/* ЕЛЕМЕНТИ СТОРІНКИ */
+
+const seatButtons = [...document.querySelectorAll(".seat")];
+const addButton = document.getElementById("addButton");
+const nameInput = document.getElementById("visitorName");
+const SAVED_VISITOR_NAME_KEY = "megaCircusVisitorName_v1";
+const nameGate = document.getElementById("nameGate");
+const firstVisitName = document.getElementById("firstVisitName");
+let savedVisitorName = "";
+try { savedVisitorName = (localStorage.getItem(SAVED_VISITOR_NAME_KEY) || "").trim(); } catch (error) {}
+if (savedVisitorName) {
+  nameInput.value = savedVisitorName;
+  nameGate.classList.add("hidden");
+} else {
+  nameGate.classList.remove("hidden");
+}
+document.getElementById("nameGateForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const enteredName = firstVisitName.value.trim();
+  if (!enteredName) { firstVisitName.focus(); return; }
+  savedVisitorName = enteredName;
+  nameInput.value = enteredName;
+  try { localStorage.setItem(SAVED_VISITOR_NAME_KEY, enteredName); } catch (error) {}
+  nameGate.classList.add("hidden");
+  updateButtons();
+});
+// Повна локалізація інтерфейсу Mega Circus.
+const UI_TRANSLATIONS = {
+  en: {
+    "⚙️ Налаштування":"⚙️ Settings", "Твоє ім’я":"Your name", "Введи ім’я":"Enter your name", "Мова сайту":"Website language", "Зберегти":"Save", "Закрити":"Close", "Налаштування збережено.":"Settings saved.", "Введи ім’я.":"Enter your name.",
+    "📬 Пошта":"📬 Mail", "Повідомлення":"Messages", "💰 Гаманець":"💰 Wallet", "🛒 Кошик":"🛒 Cart", "🔊 Звук":"🔊 Sound", "Вимкнено":"Muted", "💰 Мій гаманець":"💰 My wallet", "Доступний баланс":"Available balance", "Віртуальні кошти Mega Circus":"Mega Circus virtual funds", "Сума поповнення (грн)":"Top-up amount (UAH)", "＋ Поповнити гаманець":"＋ Top up wallet", "📜 Історія операцій":"📜 Transaction history", "Операцій поки немає.":"No transactions yet.", "Це демонстраційний гаманець. Баланс зберігається лише в цьому браузері.":"This is a demo wallet. The balance is stored only in this browser.", "📬 Пошта Mega Circus":"📬 Mega Circus Mail", "Тут зберігаються твої повідомлення.":"Your messages are stored here.",
+    "Обери виставу, забронюй місця та збери свій кошик!":"Choose a show, book seats, and fill your cart!", "🎟️ Обери виставу":"🎟️ Choose a show", "Вистава 1":"Show 1", "Вистава 2":"Show 2", "Вистава 3":"Show 3", "🪑 Місця —":"🪑 Seats —", "🎪 СЦЕНА 🎪":"🎪 STAGE 🎪", "Звичайне №6–8":"Standard №6–8", "Зайняте":"Taken", "Обране":"Selected", "＋ Додати місце в кошик":"＋ Add seat to cart", "Завантаження місць…":"Loading seats…", "🎭 Наші актори":"🎭 Our performers", "🎪 Mega Circus · До зустрічі на виставі!":"🎪 Mega Circus · See you at the show!", "✕ Закрити":"✕ Close", "🛒 Мій кошик":"🛒 My cart", "Кошик поки порожній.":"Your cart is empty.", "Кількість квитків:":"Tickets:", "VIP (місця 1–5):":"VIP (seats 1–5):", "Звичайні (місця 6–8):":"Standard (seats 6–8):", "Сума:":"Subtotal:", "Знижка:":"Discount:", "До сплати:":"Total:", "Промокод":"Promo code", "Введи промокод":"Enter promo code", "Оплатити з гаманця та забронювати":"Pay with wallet and book", "Оплата здійснюється віртуальними коштами гаманця. Справжні платежі не проводяться.":"Payment uses virtual wallet funds. No real payments are processed.", "🎪 Вітаємо в Mega Circus!":"🎪 Welcome to Mega Circus!", "Як тебе звати? Введи ім’я один раз — під час покупки квитків повторно запитувати його не будемо.":"What is your name? Enter it once — we won’t ask again when you buy tickets.", "Продовжити":"Continue",
+    "Обери вільне місце.":"Choose an available seat.", "Місце не обрано.":"No seat selected.", "Місце додано до кошика!":"Seat added to cart!", "Видалити":"Remove", "Промокод не розпізнано.":"Promo code not recognized.", "Промокод застосовано: знижка 100%.":"Promo code applied: 100% discount.", "Промокод застосовано: знижка 10%.":"Promo code applied: 10% discount.", "Промокод застосовано: знижка 1 грн.":"Promo code applied: 1 UAH discount.", "Перевіряємо бронювання…":"Checking booking…", "Недостатньо коштів.":"Insufficient funds.", "Оплата квитків":"Ticket payment", "🎟️ Бронювання успішне!":"🎟️ Booking successful!", "Вітаємо":"Welcome", "Твоє бронювання в Mega Circus підтверджено.":"Your Mega Circus booking is confirmed.", "Сплачено:":"Paid:", "До зустрічі в цирку! 🎪":"See you at the circus! 🎪", "Помилка бронювання.":"Booking error."
+  },
+  fr: {
+    "⚙️ Налаштування":"⚙️ Paramètres", "Твоє ім’я":"Votre nom", "Введи ім’я":"Entrez votre nom", "Мова сайту":"Langue du site", "Зберегти":"Enregistrer", "Закрити":"Fermer", "Налаштування збережено.":"Paramètres enregistrés.", "Введи ім’я.":"Entrez votre nom.", "📬 Пошта":"📬 Courrier", "Повідомлення":"Messages", "💰 Гаманець":"💰 Portefeuille", "🛒 Кошик":"🛒 Panier", "🔊 Звук":"🔊 Son", "Вимкнено":"Désactivé", "💰 Мій гаманець":"💰 Mon portefeuille", "Доступний баланс":"Solde disponible", "Віртуальні кошти Mega Circus":"Fonds virtuels Mega Circus", "Сума поповнення (грн)":"Montant de recharge (UAH)", "＋ Поповнити гаманець":"＋ Recharger le portefeuille", "📜 Історія операцій":"📜 Historique des opérations", "Операцій поки немає.":"Aucune opération pour le moment.", "Це демонстраційний гаманець. Баланс зберігається лише в цьому браузері.":"Ceci est un portefeuille de démonstration. Le solde est enregistré uniquement dans ce navigateur.", "📬 Пошта Mega Circus":"📬 Courrier Mega Circus", "Тут зберігаються твої повідомлення.":"Vos messages sont enregistrés ici.", "Обери виставу, забронюй місця та збери свій кошик!":"Choisissez un spectacle, réservez vos places et remplissez votre panier !", "🎟️ Обери виставу":"🎟️ Choisissez un spectacle", "Вистава 1":"Spectacle 1", "Вистава 2":"Spectacle 2", "Вистава 3":"Spectacle 3", "🪑 Місця —":"🪑 Places —", "🎪 СЦЕНА 🎪":"🎪 SCÈNE 🎪", "Звичайне №6–8":"Standard №6–8", "Зайняте":"Occupée", "Обране":"Sélectionnée", "＋ Додати місце в кошик":"＋ Ajouter au panier", "Завантаження місць…":"Chargement des places…", "🎭 Наші актори":"🎭 Nos artistes", "🎪 Mega Circus · До зустрічі на виставі!":"🎪 Mega Circus · À bientôt au spectacle !", "✕ Закрити":"✕ Fermer", "🛒 Мій кошик":"🛒 Mon panier", "Кошик поки порожній.":"Votre panier est vide.", "Кількість квитків:":"Billets :", "VIP (місця 1–5):":"VIP (places 1–5) :", "Звичайні (місця 6–8):":"Standard (places 6–8) :", "Сума:":"Sous-total :", "Знижка:":"Réduction :", "До сплати:":"Total :", "Промокод":"Code promo", "Введи промокод":"Entrez le code promo", "Оплатити з гаманця та забронювати":"Payer avec le portefeuille et réserver", "Оплата здійснюється віртуальними коштами гаманця. Справжні платежі не проводяться.":"Le paiement utilise les fonds virtuels du portefeuille. Aucun paiement réel n’est effectué.", "🎪 Вітаємо в Mega Circus!":"🎪 Bienvenue chez Mega Circus !", "Як тебе звати? Введи ім’я один раз — під час покупки квитків повторно запитувати його не будемо.":"Comment vous appelez-vous ? Entrez votre nom une seule fois — nous ne le demanderons plus lors de l’achat des billets.", "Продовжити":"Continuer", "Обери вільне місце.":"Choisissez une place disponible.", "Місце не обрано.":"Aucune place sélectionnée.", "Місце додано до кошика!":"Place ajoutée au panier !", "Видалити":"Supprimer", "Промокод не розпізнано.":"Code promo non reconnu.", "Промокод застосовано: знижка 100%.":"Code promo appliqué : réduction de 100 %.", "Промокод застосовано: знижка 10%.":"Code promo appliqué : réduction de 10 %.", "Промокод застосовано: знижка 1 грн.":"Code promo appliqué : réduction de 1 UAH.", "Перевіряємо бронювання…":"Vérification de la réservation…", "Оплата квитків":"Paiement des billets", "🎟️ Бронювання успішне!":"🎟️ Réservation réussie !", "До зустрічі в цирку! 🎪":"À bientôt au cirque ! 🎪", "Помилка бронювання.":"Erreur de réservation."
+  },
+  de: {
+    "⚙️ Налаштування":"⚙️ Einstellungen", "Твоє ім’я":"Dein Name", "Введи ім’я":"Namen eingeben", "Мова сайту":"Webseitensprache", "Зберегти":"Speichern", "Закрити":"Schließen", "Налаштування збережено.":"Einstellungen gespeichert.", "Введи ім’я.":"Bitte gib deinen Namen ein.", "📬 Пошта":"📬 Postfach", "Повідомлення":"Nachrichten", "💰 Гаманець":"💰 Geldbörse", "🛒 Кошик":"🛒 Warenkorb", "🔊 Звук":"🔊 Ton", "Вимкнено":"Stumm", "💰 Мій гаманець":"💰 Meine Geldbörse", "Доступний баланс":"Verfügbares Guthaben", "Віртуальні кошти Mega Circus":"Virtuelles Guthaben von Mega Circus", "Сума поповнення (грн)":"Aufladebetrag (UAH)", "＋ Поповнити гаманець":"＋ Geldbörse aufladen", "📜 Історія операцій":"📜 Transaktionsverlauf", "Операцій поки немає.":"Noch keine Transaktionen.", "Це демонстраційний гаманець. Баланс зберігається лише в цьому браузері.":"Dies ist eine Demo-Geldbörse. Das Guthaben wird nur in diesem Browser gespeichert.", "📬 Пошта Mega Circus":"📬 Mega Circus Postfach", "Тут зберігаються твої повідомлення.":"Hier werden deine Nachrichten gespeichert.", "Обери виставу, забронюй місця та збери свій кошик!":"Wähle eine Vorstellung, reserviere Plätze und fülle deinen Warenkorb!", "🎟️ Обери виставу":"🎟️ Vorstellung auswählen", "Вистава 1":"Vorstellung 1", "Вистава 2":"Vorstellung 2", "Вистава 3":"Vorstellung 3", "🪑 Місця —":"🪑 Plätze —", "🎪 СЦЕНА 🎪":"🎪 BÜHNE 🎪", "Звичайне №6–8":"Standard №6–8", "Зайняте":"Belegt", "Обране":"Ausgewählt", "＋ Додати місце в кошик":"＋ Platz zum Warenkorb hinzufügen", "Завантаження місць…":"Plätze werden geladen…", "🎭 Наші актори":"🎭 Unsere Darsteller", "🎪 Mega Circus · До зустрічі на виставі!":"🎪 Mega Circus · Bis zur Vorstellung!", "✕ Закрити":"✕ Schließen", "🛒 Мій кошик":"🛒 Mein Warenkorb", "Кошик поки порожній.":"Dein Warenkorb ist leer.", "Кількість квитків:":"Anzahl der Tickets:", "VIP (місця 1–5):":"VIP (Plätze 1–5):", "Звичайні (місця 6–8):":"Standard (Plätze 6–8):", "Сума:":"Zwischensumme:", "Знижка:":"Rabatt:", "До сплати:":"Gesamt:", "Промокод":"Aktionscode", "Введи промокод":"Aktionscode eingeben", "Оплатити з гаманця та забронювати":"Mit Guthaben bezahlen und buchen", "Оплата здійснюється віртуальними коштами гаманця. Справжні платежі не проводяться.":"Die Zahlung erfolgt mit virtuellem Guthaben. Es werden keine echten Zahlungen durchgeführt.", "🎪 Вітаємо в Mega Circus!":"🎪 Willkommen bei Mega Circus!", "Як тебе звати? Введи ім’я один раз — під час покупки квитків повторно запитувати його не будемо.":"Wie heißt du? Gib deinen Namen einmal ein – beim Ticketkauf fragen wir nicht erneut danach.", "Продовжити":"Weiter", "Обери вільне місце.":"Wähle einen freien Platz.", "Місце не обрано.":"Kein Platz ausgewählt.", "Місце додано до кошика!":"Platz zum Warenkorb hinzugefügt!", "Видалити":"Entfernen", "Промокод не розпізнано.":"Aktionscode nicht erkannt.", "Промокод застосовано: знижка 100%.":"Aktionscode angewendet: 100 % Rabatt.", "Промокод застосовано: знижка 10%.":"Aktionscode angewendet: 10 % Rabatt.", "Промокод застосовано: знижка 1 грн.":"Aktionscode angewendet: 1 UAH Rabatt.", "Перевіряємо бронювання…":"Buchung wird geprüft…", "Оплата квитків":"Ticketzahlung", "🎟️ Бронювання успішне!":"🎟️ Buchung erfolgreich!", "До зустрічі в цирку! 🎪":"Bis bald im Zirkus! 🎪", "Помилка бронювання.":"Buchungsfehler."
+  }
+  ,ja: {
+    "⚙️ Налаштування":"⚙️ 設定", "Твоє ім’я":"お名前", "Введи ім’я":"名前を入力", "Мова сайту":"サイトの言語", "Зберегти":"保存", "Закрити":"閉じる", "Налаштування збережено.":"設定を保存しました。", "Введи ім’я.":"名前を入力してください。",
+    "📬 Пошта":"📬 メール", "Повідомлення":"メッセージ", "💰 Гаманець":"💰 ウォレット", "🛒 Кошик":"🛒 カート", "🔊 Звук":"🔊 音量", "Вимкнено":"ミュート", "💰 Мій гаманець":"💰 マイウォレット", "Доступний баланс":"利用可能残高", "Віртуальні кошти Mega Circus":"Mega Circus バーチャル残高", "Сума поповнення (грн)":"チャージ金額（UAH）", "＋ Поповнити гаманець":"＋ ウォレットにチャージ", "📜 Історія операцій":"📜 取引履歴", "Операцій поки немає.":"取引はまだありません。", "Це демонстраційний гаманець. Баланс зберігається лише в цьому браузері.":"これはデモ用ウォレットです。残高はこのブラウザーにのみ保存されます。", "📬 Пошта Mega Circus":"📬 Mega Circus メール", "Тут зберігаються твої повідомлення.":"メッセージはここに保存されます。",
+    "Обери виставу, забронюй місця та збери свій кошик！":"公演を選び、座席を予約してカートに追加しましょう！", "Обери виставу, забронюй місця та збери свій кошик!":"公演を選び、座席を予約してカートに追加しましょう！", "🎟️ Обери виставу":"🎟️ 公演を選択", "Вистава 1":"公演 1", "Вистава 2":"公演 2", "Вистава 3":"公演 3", "🪑 Місця —":"🪑 座席 —", "🎪 СЦЕНА 🎪":"🎪 ステージ 🎪", "Звичайне №6–8":"通常席 №6–8", "Зайняте":"使用済み", "Обране":"選択済み", "＋ Додати місце в кошик":"＋ 座席をカートに追加", "Завантаження місць…":"座席を読み込み中…", "🎭 Наші актори":"🎭 出演者", "🎪 Mega Circus · До зустрічі на виставі!":"🎪 Mega Circus · 公演でお会いしましょう！", "✕ Закрити":"✕ 閉じる", "🛒 Мій кошик":"🛒 マイカート", "Кошик поки порожній.":"カートは空です。", "Кількість квитків:":"チケット枚数：", "VIP (місця 1–5):":"VIP（座席 1–5）：", "Звичайні (місця 6–8):":"通常席（座席 6–8）：", "Сума:":"小計：", "Знижка:":"割引：", "До сплати:":"合計：", "Промокод":"プロモーションコード", "Введи промокод":"コードを入力", "Оплатити з гаманця та забронювати":"ウォレットで支払って予約", "Оплата здійснюється віртуальними коштами гаманця. Справжні платежі не проводяться.":"お支払いにはウォレットの仮想残高を使用します。実際の決済は行われません。", "🎪 Вітаємо в Mega Circus!":"🎪 Mega Circus へようこそ！", "Як тебе звати? Введи ім’я один раз — під час покупки квитків повторно запитувати його не будемо.":"お名前を教えてください。一度入力すれば、チケット購入時に再度尋ねることはありません。", "Продовжити":"続ける", "Обери вільне місце.":"空いている座席を選択してください。", "Місце не обрано.":"座席が選択されていません。", "Місце додано до кошика!":"座席をカートに追加しました！", "Видалити":"削除", "Промокод не розпізнано.":"プロモーションコードが認識されません。", "Промокод застосовано: знижка 100%.":"コード適用：100％割引。", "Промокод застосовано: знижка 10%.":"コード適用：10％割引。", "Промокод застосовано: знижка 1 грн.":"コード適用：1 UAH 割引。", "Перевіряємо бронювання…":"予約を確認中…", "Недостатньо коштів.":"残高が不足しています。", "Оплата квитків":"チケットのお支払い", "🎟️ Бронювання успішне!":"🎟️ 予約が完了しました！", "Вітаємо":"ようこそ", "Твоє бронювання в Mega Circus підтверджено.":"Mega Circus の予約が確定しました。", "Сплачено:":"支払額：", "До зустрічі в цирку! 🎪":"サーカスでお会いしましょう！🎪", "Помилка бронювання.":"予約エラー。"
+  },
+  "zh-CN": {
+    "⚙️ Налаштування":"⚙️ 设置", "Твоє ім’я":"你的姓名", "Введи ім’я":"输入姓名", "Мова сайту":"网站语言", "Зберегти":"保存", "Закрити":"关闭", "Налаштування збережено.":"设置已保存。", "Введи ім’я.":"请输入姓名。",
+    "📬 Пошта":"📬 邮件", "Повідомлення":"消息", "💰 Гаманець":"💰 钱包", "🛒 Кошик":"🛒 购物车", "🔊 Звук":"🔊 声音", "Вимкнено":"静音", "💰 Мій гаманець":"💰 我的钱包", "Доступний баланс":"可用余额", "Віртуальні кошти Mega Circus":"Mega Circus 虚拟余额", "Сума поповнення (грн)":"充值金额（UAH）", "＋ Поповнити гаманець":"＋ 充值钱包", "📜 Історія операцій":"📜 交易记录", "Операцій поки немає.":"暂无交易记录。", "Це демонстраційний гаманець. Баланс зберігається лише в цьому браузері.":"这是演示钱包。余额仅保存在此浏览器中。", "📬 Пошта Mega Circus":"📬 Mega Circus 邮箱", "Тут зберігаються твої повідомлення.":"你的消息保存在这里。",
+    "Обери виставу, забронюй місця та збери свій кошик!":"选择演出、预订座位并加入购物车！", "🎟️ Обери виставу":"🎟️ 选择演出", "Вистава 1":"演出 1", "Вистава 2":"演出 2", "Вистава 3":"演出 3", "🪑 Місця —":"🪑 座位 —", "🎪 СЦЕНА 🎪":"🎪 舞台 🎪", "Звичайне №6–8":"普通座位 №6–8", "Зайняте":"已占用", "Обране":"已选择", "＋ Додати місце в кошик":"＋ 添加座位到购物车", "Завантаження місць…":"正在加载座位…", "🎭 Наші актори":"🎭 演员", "🎪 Mega Circus · До зустрічі на виставі!":"🎪 Mega Circus · 演出时见！", "✕ Закрити":"✕ 关闭", "🛒 Мій кошик":"🛒 我的购物车", "Кошик поки порожній.":"购物车为空。", "Кількість квитків:":"门票数量：", "VIP (місця 1–5):":"VIP（座位 1–5）：", "Звичайні (місця 6–8):":"普通座位（座位 6–8）：", "Сума:":"小计：", "Знижка:":"折扣：", "До сплати:":"应付总额：", "Промокод":"优惠码", "Введи промокод":"输入优惠码", "Оплатити з гаманця та забронювати":"使用钱包余额付款并预订", "Оплата здійснюється віртуальними коштами гаманця. Справжні платежі не проводяться.":"付款使用钱包虚拟余额，不会进行真实支付。", "🎪 Вітаємо в Mega Circus!":"🎪 欢迎来到 Mega Circus！", "Як тебе звати? Введи ім’я один раз — під час покупки квитків повторно запитувати його не будемо.":"你叫什么名字？只需输入一次，购买门票时不会再次询问。", "Продовжити":"继续", "Обери вільне місце.":"请选择一个空座位。", "Місце не обрано.":"尚未选择座位。", "Місце додано до кошика!":"座位已添加到购物车！", "Видалити":"删除", "Промокод не розпізнано.":"无法识别优惠码。", "Промокод застосовано: знижка 100%.":"优惠码已应用：100% 折扣。", "Промокод застосовано: знижка 10%.":"优惠码已应用：10% 折扣。", "Промокод застосовано: знижка 1 грн.":"优惠码已应用：优惠 1 UAH。", "Перевіряємо бронювання…":"正在检查预订…", "Недостатньо коштів.":"余额不足。", "Оплата квитків":"门票付款", "🎟️ Бронювання успішне!":"🎟️ 预订成功！", "Вітаємо":"欢迎", "Твоє бронювання в Mega Circus підтверджено.":"你的 Mega Circus 预订已确认。", "Сплачено:":"已支付：", "До зустрічі в цирку! 🎪":"马戏团见！🎪", "Помилка бронювання.":"预订失败。"
+  }
+
+  ,es: {
+    "⚙️ Налаштування":"⚙️ Ajustes", "Твоє ім’я":"Tu nombre", "Введи ім’я":"Introduce tu nombre", "Мова сайту":"Idioma del sitio", "Зберегти":"Guardar", "Закрити":"Cerrar", "Налаштування збережено.":"Ajustes guardados.", "Введи ім’я.":"Introduce tu nombre.",
+    "📬 Пошта":"📬 Correo", "Повідомлення":"Mensajes", "💰 Гаманець":"💰 Cartera", "🛒 Кошик":"🛒 Carrito", "🔊 Звук":"🔊 Sonido", "Вимкнено":"Silenciado", "💰 Мій гаманець":"💰 Mi cartera", "Доступний баланс":"Saldo disponible", "Віртуальні кошти Mega Circus":"Fondos virtuales de Mega Circus", "Сума поповнення (грн)":"Importe de recarga (UAH)", "＋ Поповнити гаманець":"＋ Recargar cartera", "📜 Історія операцій":"📜 Historial de transacciones", "Операцій поки немає.":"Todavía no hay operaciones.", "Це демонстраційний гаманець. Баланс зберігається лише в цьому браузері.":"Esta es una cartera de demostración. El saldo solo se guarda en este navegador.", "📬 Пошта Mega Circus":"📬 Correo de Mega Circus", "Тут зберігаються твої повідомлення.":"Aquí se guardan tus mensajes.",
+    "Обери виставу, забронюй місця та збери свій кошик!":"¡Elige un espectáculo, reserva asientos y llena tu carrito!", "🎟️ Обери виставу":"🎟️ Elige un espectáculo", "Вистава 1":"Espectáculo 1", "Вистава 2":"Espectáculo 2", "Вистава 3":"Espectáculo 3", "🪑 Місця —":"🪑 Asientos —", "🎪 СЦЕНА 🎪":"🎪 ESCENARIO 🎪", "Звичайне №6–8":"Estándar №6–8", "Зайняте":"Ocupado", "Обране":"Seleccionado", "＋ Додати місце в кошик":"＋ Añadir asiento al carrito", "Завантаження місць…":"Cargando asientos…", "🎭 Наші актори":"🎭 Nuestros artistas", "🎪 Mega Circus · До зустрічі на виставі!":"🎪 Mega Circus · ¡Nos vemos en el espectáculo!", "✕ Закрити":"✕ Cerrar", "🛒 Мій кошик":"🛒 Mi carrito", "Кошик поки порожній.":"Tu carrito está vacío.", "Кількість квитків:":"Entradas:", "VIP (місця 1–5):":"VIP (asientos 1–5):", "Звичайні (місця 6–8):":"Estándar (asientos 6–8):", "Сума:":"Subtotal:", "Знижка:":"Descuento:", "До сплати:":"Total:", "Промокод":"Código promocional", "Введи промокод":"Introduce el código promocional", "Оплатити з гаманця та забронювати":"Pagar con la cartera y reservar", "Оплата здійснюється віртуальними коштами гаманця. Справжні платежі не проводяться.":"El pago se realiza con fondos virtuales. No se realizan pagos reales.", "🎪 Вітаємо в Mega Circus!":"🎪 ¡Te damos la bienvenida a Mega Circus!", "Як тебе звати? Введи ім’я один раз — під час покупки квитків повторно запитувати його не будемо.":"¿Cómo te llamas? Introduce tu nombre una vez; no volveremos a pedirlo al comprar entradas.", "Продовжити":"Continuar", "Обери вільне місце.":"Elige un asiento disponible.", "Місце не обрано.":"No has seleccionado ningún asiento.", "Місце додано до кошика!":"¡Asiento añadido al carrito!", "Видалити":"Eliminar", "Промокод не розпізнано.":"Código promocional no reconocido.", "Промокод застосовано: знижка 100%.":"Código aplicado: 100 % de descuento.", "Промокод застосовано: знижка 10%.":"Código aplicado: 10 % de descuento.", "Промокод застосовано: знижка 1 грн.":"Código aplicado: 1 UAH de descuento.", "Перевіряємо бронювання…":"Comprobando la reserva…", "Недостатньо коштів.":"Fondos insuficientes.", "Оплата квитків":"Pago de entradas", "🎟️ Бронювання успішне!":"🎟️ ¡Reserva realizada!", "Вітаємо":"¡Bienvenido/a!", "Твоє бронювання в Mega Circus підтверджено.":"Tu reserva en Mega Circus está confirmada.", "Сплачено:":"Pagado:", "До зустрічі в цирку! 🎪":"¡Nos vemos en el circo! 🎪", "Помилка бронювання.":"Error en la reserva."
+  },
+  pl: {
+    "⚙️ Налаштування":"⚙️ Ustawienia", "Твоє ім’я":"Twoje imię", "Введи ім’я":"Wpisz imię", "Мова сайту":"Język strony", "Зберегти":"Zapisz", "Закрити":"Zamknij", "Налаштування збережено.":"Ustawienia zapisane.", "Введи ім’я.":"Wpisz imię.",
+    "📬 Пошта":"📬 Poczta", "Повідомлення":"Wiadomości", "💰 Гаманець":"💰 Portfel", "🛒 Кошик":"🛒 Koszyk", "🔊 Звук":"🔊 Dźwięk", "Вимкнено":"Wyciszono", "💰 Мій гаманець":"💰 Mój portfel", "Доступний баланс":"Dostępne saldo", "Віртуальні кошти Mega Circus":"Wirtualne środki Mega Circus", "Сума поповнення (грн)":"Kwota doładowania (UAH)", "＋ Поповнити гаманець":"＋ Doładuj portfel", "📜 Історія операцій":"📜 Historia transakcji", "Операцій поки немає.":"Brak transakcji.", "Це демонстраційний гаманець. Баланс зберігається лише в цьому браузері.":"To portfel demonstracyjny. Saldo jest przechowywane tylko w tej przeglądarce.", "📬 Пошта Mega Circus":"📬 Poczta Mega Circus", "Тут зберігаються твої повідомлення.":"Tutaj są przechowywane Twoje wiadomości.",
+    "Обери виставу, забронюй місця та збери свій кошик!":"Wybierz spektakl, zarezerwuj miejsca i dodaj je do koszyka!", "🎟️ Обери виставу":"🎟️ Wybierz spektakl", "Вистава 1":"Spektakl 1", "Вистава 2":"Spektakl 2", "Вистава 3":"Spektakl 3", "🪑 Місця —":"🪑 Miejsca —", "🎪 СЦЕНА 🎪":"🎪 SCENA 🎪", "Звичайне №6–8":"Standardowe №6–8", "Зайняте":"Zajęte", "Обране":"Wybrane", "＋ Додати місце в кошик":"＋ Dodaj miejsce do koszyka", "Завантаження місць…":"Ładowanie miejsc…", "🎭 Наші актори":"🎭 Nasi artyści", "🎪 Mega Circus · До зустрічі на виставі!":"🎪 Mega Circus · Do zobaczenia na spektaklu!", "✕ Закрити":"✕ Zamknij", "🛒 Мій кошик":"🛒 Mój koszyk", "Кошик поки порожній.":"Koszyk jest pusty.", "Кількість квитків:":"Liczba biletów:", "VIP (місця 1–5):":"VIP (miejsca 1–5):", "Звичайні (місця 6–8):":"Standardowe (miejsca 6–8):", "Сума:":"Suma częściowa:", "Знижка:":"Zniżka:", "До сплати:":"Do zapłaty:", "Промокод":"Kod promocyjny", "Введи промокод":"Wpisz kod promocyjny", "Оплатити з гаманця та забронювати":"Zapłać z portfela i zarezerwuj", "Оплата здійснюється віртуальними коштами гаманця. Справжні платежі не проводяться.":"Płatność odbywa się wirtualnymi środkami. Prawdziwe płatności nie są realizowane.", "🎪 Вітаємо в Mega Circus!":"🎪 Witamy w Mega Circus!", "Як тебе звати? Введи ім’я один раз — під час покупки квитків повторно запитувати його не будемо.":"Jak masz na imię? Wpisz je raz — nie zapytamy ponownie podczas zakupu biletów.", "Продовжити":"Kontynuuj", "Обери вільне місце.":"Wybierz wolne miejsce.", "Місце не обрано.":"Nie wybrano miejsca.", "Місце додано до кошика!":"Miejsce dodano do koszyka!", "Видалити":"Usuń", "Промокод не розпізнано.":"Nie rozpoznano kodu promocyjnego.", "Промокод застосовано: знижка 100%.":"Kod zastosowany: 100% zniżki.", "Промокод застосовано: знижка 10%.":"Kod zastosowany: 10% zniżki.", "Промокод застосовано: знижка 1 грн.":"Kod zastosowany: zniżka 1 UAH.", "Перевіряємо бронювання…":"Sprawdzanie rezerwacji…", "Недостатньо коштів.":"Niewystarczające środki.", "Оплата квитків":"Płatność za bilety", "🎟️ Бронювання успішне!":"🎟️ Rezerwacja udana!", "Вітаємо":"Witamy", "Твоє бронювання в Mega Circus підтверджено.":"Twoja rezerwacja w Mega Circus została potwierdzona.", "Сплачено:":"Zapłacono:", "До зустрічі в цирку! 🎪":"Do zobaczenia w cyrku! 🎪", "Помилка бронювання.":"Błąd rezerwacji."
+  },
+  pt: {
+    "⚙️ Налаштування":"⚙️ Configurações", "Твоє ім’я":"Seu nome", "Введи ім’я":"Digite seu nome", "Мова сайту":"Idioma do site", "Зберегти":"Salvar", "Закрити":"Fechar", "Налаштування збережено.":"Configurações salvas.", "Введи ім’я.":"Digite seu nome.",
+    "📬 Пошта":"📬 Correio", "Повідомлення":"Mensagens", "💰 Гаманець":"💰 Carteira", "🛒 Кошик":"🛒 Carrinho", "🔊 Звук":"🔊 Som", "Вимкнено":"Silenciado", "💰 Мій гаманець":"💰 Minha carteira", "Доступний баланс":"Saldo disponível", "Віртуальні кошти Mega Circus":"Créditos virtuais Mega Circus", "Сума поповнення (грн)":"Valor da recarga (UAH)", "＋ Поповнити гаманець":"＋ Adicionar saldo", "📜 Історія операцій":"📜 Histórico de transações", "Операцій поки немає.":"Ainda não há transações.", "Це демонстраційний гаманець. Баланс зберігається лише в цьому браузері.":"Esta é uma carteira de demonstração. O saldo fica guardado apenas neste navegador.", "📬 Пошта Mega Circus":"📬 Correio Mega Circus", "Тут зберігаються твої повідомлення.":"Suas mensagens ficam guardadas aqui.",
+    "Обери виставу, забронюй місця та збери свій кошик!":"Escolha um espetáculo, reserve lugares e adicione-os ao carrinho!", "🎟️ Обери виставу":"🎟️ Escolha um espetáculo", "Вистава 1":"Espetáculo 1", "Вистава 2":"Espetáculo 2", "Вистава 3":"Espetáculo 3", "🪑 Місця —":"🪑 Lugares —", "🎪 СЦЕНА 🎪":"🎪 PALCO 🎪", "Звичайне №6–8":"Padrão №6–8", "Зайняте":"Ocupado", "Обране":"Selecionado", "＋ Додати місце в кошик":"＋ Adicionar lugar ao carrinho", "Завантаження місць…":"Carregando lugares…", "🎭 Наші актори":"🎭 Nossos artistas", "🎪 Mega Circus · До зустрічі на виставі!":"🎪 Mega Circus · Até o espetáculo!", "✕ Закрити":"✕ Fechar", "🛒 Мій кошик":"🛒 Meu carrinho", "Кошик поки порожній.":"Seu carrinho está vazio.", "Кількість квитків:":"Quantidade de ingressos:", "VIP (місця 1–5):":"VIP (lugares 1–5):", "Звичайні (місця 6–8):":"Padrão (lugares 6–8):", "Сума:":"Subtotal:", "Знижка:":"Desconto:", "До сплати:":"Total:", "Промокод":"Código promocional", "Введи промокод":"Digite o código promocional", "Оплатити з гаманця та забронювати":"Pagar com a carteira e reservar", "Оплата здійснюється віртуальними коштами гаманця. Справжні платежі не проводяться.":"O pagamento usa créditos virtuais. Nenhum pagamento real é realizado.", "🎪 Вітаємо в Mega Circus!":"🎪 Bem-vindo ao Mega Circus!", "Як тебе звати? Введи ім’я один раз — під час покупки квитків повторно запитувати його не будемо.":"Qual é o seu nome? Digite-o uma vez; não perguntaremos novamente ao comprar ingressos.", "Продовжити":"Continuar", "Обери вільне місце.":"Escolha um lugar disponível.", "Місце не обрано.":"Nenhum lugar selecionado.", "Місце додано до кошика!":"Lugar adicionado ao carrinho!", "Видалити":"Remover", "Промокод не розпізнано.":"Código promocional não reconhecido.", "Промокод застосовано: знижка 100%.":"Código aplicado: 100% de desconto.", "Промокод застосовано: знижка 10%.":"Código aplicado: 10% de desconto.", "Промокод застосовано: знижка 1 грн.":"Código aplicado: desconto de 1 UAH.", "Перевіряємо бронювання…":"Verificando a reserva…", "Недостатньо коштів.":"Saldo insuficiente.", "Оплата квитків":"Pagamento dos ingressos", "🎟️ Бронювання успішне!":"🎟️ Reserva confirmada!", "Вітаємо":"Bem-vindo(a)", "Твоє бронювання в Mega Circus підтверджено.":"Sua reserva no Mega Circus foi confirmada.", "Сплачено:":"Pago:", "До зустрічі в цирку! 🎪":"Até breve no circo! 🎪", "Помилка бронювання.":"Erro na reserva."
+  },
+  ko: {
+    "⚙️ Налаштування":"⚙️ 설정", "Твоє ім’я":"이름", "Введи ім’я":"이름을 입력하세요", "Мова сайту":"사이트 언어", "Зберегти":"저장", "Закрити":"닫기", "Налаштування збережено.":"설정이 저장되었습니다.", "Введи ім’я.":"이름을 입력하세요.",
+    "📬 Пошта":"📬 메일", "Повідомлення":"메시지", "💰 Гаманець":"💰 지갑", "🛒 Кошик":"🛒 장바구니", "🔊 Звук":"🔊 소리", "Вимкнено":"음소거", "💰 Мій гаманець":"💰 내 지갑", "Доступний баланс":"사용 가능한 잔액", "Віртуальні кошти Mega Circus":"Mega Circus 가상 잔액", "Сума поповнення (грн)":"충전 금액(UAH)", "＋ Поповнити гаманець":"＋ 지갑 충전", "📜 Історія операцій":"📜 거래 내역", "Операцій поки немає.":"아직 거래 내역이 없습니다.", "Це демонстраційний гаманець. Баланс зберігається лише в цьому браузері.":"데모 지갑입니다. 잔액은 이 브라우저에만 저장됩니다.", "📬 Пошта Mega Circus":"📬 Mega Circus 메일", "Тут зберігаються твої повідомлення.":"메시지가 여기에 저장됩니다.",
+    "Обери виставу, забронюй місця та збери свій кошик!":"공연을 선택하고 좌석을 예약해 장바구니에 담으세요!", "🎟️ Обери виставу":"🎟️ 공연 선택", "Вистава 1":"공연 1", "Вистава 2":"공연 2", "Вистава 3":"공연 3", "🪑 Місця —":"🪑 좌석 —", "🎪 СЦЕНА 🎪":"🎪 무대 🎪", "Звичайне №6–8":"일반석 №6–8", "Зайняте":"예약됨", "Обране":"선택됨", "＋ Додати місце в кошик":"＋ 좌석을 장바구니에 추가", "Завантаження місць…":"좌석 불러오는 중…", "🎭 Наші актори":"🎭 출연진", "🎪 Mega Circus · До зустрічі на виставі!":"🎪 Mega Circus · 공연장에서 만나요!", "✕ Закрити":"✕ 닫기", "🛒 Мій кошик":"🛒 내 장바구니", "Кошик поки порожній.":"장바구니가 비어 있습니다.", "Кількість квитків:":"티켓 수:", "VIP (місця 1–5):":"VIP (좌석 1–5):", "Звичайні (місця 6–8):":"일반석 (좌석 6–8):", "Сума:":"소계:", "Знижка:":"할인:", "До сплати:":"결제 금액:", "Промокод":"프로모션 코드", "Введи промокод":"프로모션 코드를 입력하세요", "Оплатити з гаманця та забронювати":"지갑으로 결제하고 예약하기", "Оплата здійснюється віртуальними коштами гаманця. Справжні платежі не проводяться.":"가상 지갑 잔액으로 결제합니다. 실제 결제는 이루어지지 않습니다.", "🎪 Вітаємо в Mega Circus!":"🎪 Mega Circus에 오신 것을 환영합니다!", "Як тебе звати? Введи ім’я один раз — під час покупки квитків повторно запитувати його не будемо.":"이름이 무엇인가요? 한 번 입력하면 티켓 구매 시 다시 묻지 않습니다.", "Продовжити":"계속", "Обери вільне місце.":"빈 좌석을 선택하세요.", "Місце не обрано.":"좌석이 선택되지 않았습니다.", "Місце додано до кошика!":"좌석이 장바구니에 추가되었습니다!", "Видалити":"삭제", "Промокод не розпізнано.":"프로모션 코드를 인식할 수 없습니다.", "Промокод застосовано: знижка 100%.":"코드 적용: 100% 할인.", "Промокод застосовано: знижка 10%.":"코드 적용: 10% 할인.", "Промокод застосовано: знижка 1 грн.":"코드 적용: 1 UAH 할인.", "Перевіряємо бронювання…":"예약 확인 중…", "Недостатньо коштів.":"잔액이 부족합니다.", "Оплата квитків":"티켓 결제", "🎟️ Бронювання успішне!":"🎟️ 예약이 완료되었습니다!", "Вітаємо":"환영합니다", "Твоє бронювання в Mega Circus підтверджено.":"Mega Circus 예약이 확인되었습니다.", "Сплачено:":"결제 금액:", "До зустрічі в цирку! 🎪":"서커스에서 만나요! 🎪", "Помилка бронювання.":"예약 오류."
+  }
+
+};
+const ORIGINAL_TEXT = new WeakMap();
+function applySiteLanguage(lang) {
+  const dict = UI_TRANSLATIONS[lang] || {};
+  document.documentElement.lang = lang;
+  const currencyLabels = { uk:"Валюта відображення", en:"Display currency", fr:"Devise d’affichage", de:"Anzeigewährung", ja:"表示通貨", "zh-CN":"显示货币", es:"Moneda de visualización", pl:"Waluta wyświetlania", pt:"Moeda de exibição", ko:"표시 통화" };
+  const rateNotes = { uk:"Орієнтовний курс НБУ на 25.12.2026. Гаманець і списання залишаються у гривнях.", en:"Indicative NBU rate as of 25 Dec 2026. Wallet and deductions remain in UAH.", fr:"Taux indicatif de la BNU au 25/12/2026. Le portefeuille et les débits restent en UAH.", de:"Richtkurs der NBU vom 25.12.2026. Wallet und Abbuchungen bleiben in UAH.", ja:"2026年12月25日時点のウクライナ国立銀行参考レート。残高と支払いはUAHのままです。", "zh-CN":"乌克兰国家银行截至2026年12月25日的参考汇率。钱包和扣款仍以UAH计。", es:"Tipo indicativo del BNU al 25/12/2026. El monedero y los cargos siguen en UAH.", pl:"Orientacyjny kurs NBU z 25.12.2026. Portfel i płatności pozostają w UAH.", pt:"Taxa indicativa do BNU em 25/12/2026. A carteira e os débitos continuam em UAH.", ko:"2026년 12월 25일 우크라이나 중앙은행 참고 환율입니다. 지갑과 결제 차감은 UAH로 유지됩니다." };
+  const currencyLabel = document.getElementById("currencyLabel");
+  const currencyNote = document.getElementById("currencyRateNote");
+  if (currencyLabel) currencyLabel.textContent = currencyLabels[lang] || currencyLabels.uk;
+  if (currencyNote) currencyNote.textContent = rateNotes[lang] || rateNotes.uk;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    if (!ORIGINAL_TEXT.has(node)) ORIGINAL_TEXT.set(node, node.nodeValue);
+    const original = ORIGINAL_TEXT.get(node).trim();
+    if (dict[original]) {
+      const leading = node.nodeValue.match(/^\s*/)?.[0] || "";
+      const trailing = node.nodeValue.match(/\s*$/)?.[0] || "";
+      node.nodeValue = leading + dict[original] + trailing;
+    } else if (lang === "uk") node.nodeValue = ORIGINAL_TEXT.get(node);
+  }
+  document.querySelectorAll("input[placeholder]").forEach(el => {
+    if (!el.dataset.originalPlaceholder) el.dataset.originalPlaceholder = el.placeholder;
+    const map = {"Введи ім’я": {en:"Enter your name",fr:"Entrez votre nom",de:"Namen eingeben",ja:"名前を入力", "zh-CN":"输入姓名",es:"Introduce tu nombre",pl:"Wpisz imię",pt:"Digite seu nome",ko:"이름을 입력하세요"}, "Наприклад, 1000":{en:"For example, 1000",fr:"Par exemple, 1000",de:"Zum Beispiel, 1000",ja:"例：1000", "zh-CN":"例如：1000",es:"Por ejemplo, 1000",pl:"Na przykład 1000",pt:"Por exemplo, 1000",ko:"예: 1000"}, "Введи промокод":{en:"Enter promo code",fr:"Entrez le code promo",de:"Aktionscode eingeben",ja:"コードを入力", "zh-CN":"输入优惠码",es:"Introduce el código promocional",pl:"Wpisz kod promocyjny",pt:"Digite o código promocional",ko:"프로모션 코드를 입력하세요"}, "Твоє ім’я":{en:"Your name",fr:"Votre nom",de:"Dein Name",ja:"お名前", "zh-CN":"你的姓名",es:"Tu nombre",pl:"Twoje imię",pt:"Seu nome",ko:"이름"}};
+    const original = el.dataset.originalPlaceholder;
+    el.placeholder = lang === "uk" ? original : (map[original]?.[lang] || original);
+  });
+}
+// Валюта лише для відображення. Усі внутрішні суми та оплата зберігаються в UAH.
+const CURRENCY_RATES = { UAH: 1, USD: 44.9557, EUR: 48.0318 }; // UAH за 1 одиницю валюти, курс НБУ на 25.12.2026
+const CURRENCY_LOCALES = { uk: "uk-UA", en: "en-US", fr: "fr-FR", de: "de-DE", ja: "ja-JP", "zh-CN": "zh-CN", es: "es-ES", pl: "pl-PL", pt: "pt-PT", ko: "ko-KR" };
+const SAVED_CURRENCY_KEY = "megaCircusCurrency_v1";
+let currentCurrency = "UAH";
+try { currentCurrency = localStorage.getItem(SAVED_CURRENCY_KEY) || "UAH"; } catch (error) {}
+if (!CURRENCY_RATES[currentCurrency]) currentCurrency = "UAH";
+
+// Налаштування імені та мови Mega Circus.
+const settingsOverlay = document.getElementById("settingsOverlay");
+const settingsName = document.getElementById("settingsName");
+const settingsLanguage = document.getElementById("settingsLanguage");
+const settingsCurrency = document.getElementById("settingsCurrency");
+const SAVED_LANGUAGE_KEY = "megaCircusLanguage_v1";
+let currentLanguage = "uk";
+try { currentLanguage = localStorage.getItem(SAVED_LANGUAGE_KEY) || "uk"; } catch (error) {}
+settingsLanguage.value = currentLanguage;
+settingsCurrency.value = currentCurrency;
+applySiteLanguage(currentLanguage);
+
+function openSettings() {
+  settingsName.value = nameInput.value || savedVisitorName;
+  settingsLanguage.value = currentLanguage;
+  settingsCurrency.value = currentCurrency;
+  settingsOverlay.classList.add("open");
+}
+function closeSettings() { settingsOverlay.classList.remove("open"); }
+document.getElementById("openSettings").addEventListener("click", openSettings);
+document.getElementById("closeSettings").addEventListener("click", closeSettings);
+settingsOverlay.addEventListener("click", event => { if (event.target === settingsOverlay) closeSettings(); });
+document.getElementById("saveSettings").addEventListener("click", () => {
+  const nextName = settingsName.value.trim();
+  if (!nextName) { settingsName.focus(); document.getElementById("settingsMessage").textContent = "Введи ім’я."; return; }
+  savedVisitorName = nextName;
+  nameInput.value = nextName;
+  try { localStorage.setItem(SAVED_VISITOR_NAME_KEY, nextName); } catch (error) {}
+  currentLanguage = settingsLanguage.value;
+  try { localStorage.setItem(SAVED_LANGUAGE_KEY, currentLanguage); } catch (error) {}
+  currentCurrency = settingsCurrency.value;
+  if (!CURRENCY_RATES[currentCurrency]) currentCurrency = "UAH";
+  try { localStorage.setItem(SAVED_CURRENCY_KEY, currentCurrency); } catch (error) {}
+  applySiteLanguage(currentLanguage);
+  refreshCurrencyDisplay();
+  document.getElementById("settingsMessage").textContent = (UI_TRANSLATIONS[currentLanguage] || {})["Налаштування збережено."] || "Налаштування збережено.";
+  updateButtons();
+});
+
+const message = document.getElementById("message");
+const checkoutButton = document.getElementById("checkoutButton");
+const checkoutMessage = document.getElementById("checkoutMessage");
+const promoInput = document.getElementById("promo");
+const promoStatus = document.getElementById("promoStatus");
+
+const cartDrawer = document.getElementById("cartDrawer");
+const cartOverlay = document.getElementById("cartOverlay");
+const walletOverlay = document.getElementById("walletOverlay");
+
+function money(value) {
+  const converted = Number(value || 0) / CURRENCY_RATES[currentCurrency];
+  const digits = currentCurrency === "UAH" ? 0 : 2;
+  return new Intl.NumberFormat(CURRENCY_LOCALES[currentLanguage] || "uk-UA", {
+    style: "currency", currency: currentCurrency, minimumFractionDigits: digits,
+    maximumFractionDigits: digits
+  }).format(converted);
+}
+function refreshCurrencyDisplay() {
+  const currencySelect = document.getElementById("settingsCurrency");
+  if (currencySelect) currencySelect.value = currentCurrency;
+  const vip = document.getElementById("vipPriceLabel");
+  const standard = document.getElementById("standardPriceLabel");
+  if (vip) vip.textContent = money(VIP_PRICE);
+  if (standard) standard.textContent = money(STANDARD_PRICE);
+  if (typeof wallet !== "undefined") renderWallet();
+  if (typeof cart !== "undefined") renderCart();
+}
+
+function openCartDrawer() {
+  cartDrawer.classList.add("open");
+  cartOverlay.classList.add("open");
+}
+function closeCartDrawer() {
+  cartDrawer.classList.remove("open");
+  cartOverlay.classList.remove("open");
+}
+function openWallet() {
+  walletOverlay.classList.add("open");
+  renderWallet();
+}
+function closeWallet() {
+  walletOverlay.classList.remove("open");
+}
+
+document.getElementById("openCart").addEventListener("click",openCartDrawer);
+document.getElementById("closeCart").addEventListener("click",closeCartDrawer);
+cartOverlay.addEventListener("click",closeCartDrawer);
+document.getElementById("openWallet").addEventListener("click",openWallet);
+document.getElementById("closeWallet").addEventListener("click",closeWallet);
+
+walletOverlay.addEventListener("click", event => {
+  if (event.target === walletOverlay) closeWallet();
+});
+
+document.addEventListener("keydown",event => {
+  if (event.key === "Escape") {
+    closeCartDrawer();
+    closeWallet();
+    closeMail();
+  }
+});
+
+function renderWallet() {
+  document.getElementById("walletBalance").textContent = money(wallet.balance);
+  document.getElementById("walletShortBalance").textContent = money(wallet.balance);
+
+  const history = document.getElementById("walletHistory");
+  history.replaceChildren();
+
+  if (!wallet.history.length) {
+    history.textContent = "Операцій поки немає.";
+    return;
+  }
+
+  wallet.history.forEach(item => {
+    const row = document.createElement("div");
+    row.className = "history-item";
+
+    const description = document.createElement("span");
+    description.textContent = item.description + " · " + item.date;
+
+    const amount = document.createElement("b");
+    amount.textContent = (item.amount > 0 ? "+" : "") + money(item.amount);
+    amount.className = item.amount >= 0 ? "positive" : "negative";
+
+    row.append(description,amount);
+    history.append(row);
+  });
+}
+
+function addWalletHistory(description,amount) {
+  wallet.history.unshift({
+    description,
+    amount,
+    date:new Date().toLocaleString("uk-UA")
+  });
+  wallet.history = wallet.history.slice(0,100);
+}
+
+document.getElementById("resetWalletButton").addEventListener("click", () => {
+  const result = document.getElementById("resetWalletMessage");
+  const oldBalance = wallet.balance;
+
+  wallet.balance = 0;
+  addWalletHistory("🔒 Скидання балансу", -oldBalance);
+  saveWallet();
+  renderWallet();
+  renderCart();
+
+  result.textContent = "✅ Баланс скинуто!";
+  result.style.color = "#42bd83";
+});
+
+document.getElementById("topUpButton").addEventListener("click",() => {
+  const input = document.getElementById("topUpAmount");
+  const amount = Number(input.value);
+  const walletMessage = document.getElementById("walletMessage");
+
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 100000) {
+    walletMessage.textContent = "Введи цілу суму від 1 до 100 000 грн.";
+    walletMessage.style.color = "#ff929b";
+    return;
+  }
+
+  wallet.balance += amount;
+  addWalletHistory("Поповнення гаманця",amount);
+  saveWallet();
+  renderWallet();
+  renderCart();
+
+  input.value = "";
+  walletMessage.textContent = "Гаманець успішно поповнено!";
+  walletMessage.style.color = "#42bd83";
+});
+
+/* ПРОМОКОДИ */
+
+function getPromoCode() {
+  return promoInput.value.trim().toUpperCase();
+}
+
+function calculateDiscount(subtotal) {
+  const code = getPromoCode();
+
+  if (code === "CIRCUS2027") return subtotal;
+  if (code === "CIRCUS2026") return Math.round(subtotal * 0.10);
+  if (code === "VITALII") return subtotal > 0 ? 1 : 0;
+
+  return 0;
+}
+
+function expectedTotal() {
+  const subtotal = cart.reduce((sum, item) => sum + seatPrice(item.seat_number), 0);
+  return subtotal - calculateDiscount(subtotal);
+}
+
+function updateButtons() {
+  addButton.disabled =
+    !selectedSeat ||
+    loadingSeats ||
+    cart.some(x => x.show_id === current.id && x.seat_number === selectedSeat);
+
+  checkoutButton.disabled =
+    cart.length === 0 || !nameInput.value.trim();
+}
+
+function showMessage(text,error=false) {
+  message.textContent = text;
+  message.style.color = error ? "#ff929b" : "#ffd166";
+}
+
+function renderSeats() {
+  seatButtons.forEach(button => {
+    const number = Number(button.dataset.seat);
+    const taken = bookedSeats.has(number);
+    const inCart = cart.some(x => x.show_id === current.id && x.seat_number === number);
+
+    button.disabled = taken || inCart || loadingSeats;
+    button.classList.toggle("vip", number <= 5);
+    button.classList.toggle("standard", number >= 6);
+    button.classList.toggle("selected",selectedSeat === number);
+    button.textContent = taken ? `${number} ✓` : inCart ? `${number} 🛒` : String(number);
+  });
+  updateButtons();
+}
+
+async function loadBookings() {
+  selectedSeat = null;
+  loadingSeats = true;
+  renderSeats();
+  showMessage("Завантаження місць…");
+
+  try {
+    const response = await fetch(
+      `/api/bookings?show_id=${encodeURIComponent(current.id)}`,
+      {cache:"no-store"}
+    );
+    const data = await response.json();
+
+    if (!response.ok) throw new Error(data.error || "Не вдалося завантажити місця.");
+
+    bookedSeats = new Set((data.bookings || []).map(x => Number(x.seat_number)));
+    showMessage("Обери вільне місце.");
+  } catch(error) {
+    showMessage(error.message || "Помилка з’єднання.",true);
+  } finally {
+    loadingSeats = false;
+    renderSeats();
+  }
+}
+
+function renderCart() {
+  const container = document.getElementById("cartItems");
+  container.replaceChildren();
+
+  if (cart.length === 0) {
+    container.textContent = "Кошик поки порожній.";
+  } else {
+    cart.forEach((item,index) => {
+      const show = SHOWS.find(x => x.id === item.show_id);
+      const row = document.createElement("div");
+      row.className = "cart-item";
+
+      const description = document.createElement("span");
+      description.textContent = `${show.name} — ${seatType(item.seat_number)} місце №${item.seat_number} — ${money(seatPrice(item.seat_number))}`;
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Видалити";
+      remove.addEventListener("click",() => {
+        cart.splice(index,1);
+        renderCart();
+        renderSeats();
+      });
+
+      row.append(description,remove);
+      container.append(row);
+    });
+  }
+
+  const subtotal = cart.reduce((sum, item) => sum + seatPrice(item.seat_number), 0);
+  const discount = calculateDiscount(subtotal);
+  const total = subtotal - discount;
+
+  document.getElementById("cartBadge").textContent = cart.length;
+  document.getElementById("cartCount").textContent = cart.length;
+  document.getElementById("subtotal").textContent = money(subtotal);
+  document.getElementById("discount").textContent = money(discount);
+  document.getElementById("total").textContent = money(total);
+
+  const code = getPromoCode();
+
+  if (!code) {
+    promoStatus.textContent = "";
+  } else if (code === "CIRCUS2027") {
+    promoStatus.textContent = "Промокод застосовано: знижка 100%.";
+    promoStatus.style.color = "#42bd83";
+  } else if (code === "CIRCUS2026") {
+    promoStatus.textContent = "Промокод застосовано: знижка 10%.";
+    promoStatus.style.color = "#42bd83";
+  } else if (code === "VITALII") {
+    promoStatus.textContent = "Промокод застосовано: знижка 1 грн.";
+    promoStatus.style.color = "#42bd83";
+  } else {
+    promoStatus.textContent = "Промокод не розпізнано.";
+    promoStatus.style.color = "#ff929b";
+  }
+
+  updateButtons();
+}
+
+/* ВИБІР ВИСТАВИ */
+
+document.querySelectorAll(".show").forEach(button => {
+  button.addEventListener("click",() => {
+    document.querySelectorAll(".show").forEach(x => x.classList.remove("active"));
+    button.classList.add("active");
+
+    current = SHOWS.find(x => x.id === button.dataset.show);
+    document.getElementById("seatTitle").textContent = `${currentLanguage === "en" ? "🪑 Seats —" : currentLanguage === "fr" ? "🪑 Places —" : currentLanguage === "de" ? "🪑 Plätze —" : "🪑 Місця —"} ${currentLanguage === "en" ? ({katyhoroshku:"Kotygoroshko", "try-molodtsi":"The Three Fellows", "vydatni-tantsiury":"Famous Dancers"}[current.id]) : currentLanguage === "fr" ? ({katyhoroshku:"Kotygoroshko", "try-molodtsi":"Les trois compagnons", "vydatni-tantsiury":"Danseurs célèbres"}[current.id]) : currentLanguage === "de" ? ({katyhoroshku:"Kotygoroshko", "try-molodtsi":"Die drei Gesellen", "vydatni-tantsiury":"Berühmte Tänzer"}[current.id]) : current.name}`;
+    loadBookings();
+  });
+});
+
+seatButtons.forEach(button => {
+  button.addEventListener("click",() => {
+    const number = Number(button.dataset.seat);
+
+    if (bookedSeats.has(number) ||
+        cart.some(x => x.show_id === current.id && x.seat_number === number)) return;
+
+    selectedSeat = selectedSeat === number ? null : number;
+    renderSeats();
+    showMessage(selectedSeat ? `Обране місце №${selectedSeat}.` : "Місце не обрано.");
+  });
+});
+
+addButton.addEventListener("click",() => {
+  if (!selectedSeat) return;
+
+  cart.push({show_id:current.id,seat_number:selectedSeat});
+  selectedSeat = null;
+  renderCart();
+  renderSeats();
+  showMessage("Місце додано до кошика!");
+});
+
+promoInput.addEventListener("input",renderCart);
+nameInput.addEventListener("input",updateButtons);
+
+/* ОФОРМЛЕННЯ БРОНЮВАННЯ */
+
+checkoutButton.addEventListener("click",async () => {
+  const visitorName = nameInput.value.trim();
+  if (!visitorName || cart.length === 0) return;
+
+  const amountToPay = expectedTotal();
+
+  if (wallet.balance < amountToPay) {
+    checkoutMessage.textContent =
+      `Недостатньо коштів. Потрібно ${money(amountToPay)}, у гаманці ${money(wallet.balance)}.`;
+    checkoutMessage.style.color = "#ff929b";
+    openWallet();
+    return;
+  }
+
+  checkoutButton.disabled = true;
+  checkoutMessage.textContent = "Перевіряємо бронювання…";
+
+  try {
+    const bookingCopy = cart.map(item => ({...item}));
+
+    const response = await fetch("/api/bookings",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        bookings:bookingCopy,
+        visitor_name:visitorName,
+        promo_code:getPromoCode()
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) throw new Error(data.error || "Не вдалося оформити бронювання.");
+
+    const finalTotal = Number(data.total);
+
+    if (!Number.isFinite(finalTotal) || finalTotal < 0 || finalTotal > wallet.balance) {
+      throw new Error("Сума бронювання не збігається з балансом. Звернися до адміністратора.");
+    }
+
+    playPurchaseSound();
+
+    const ticketDetails = bookingCopy.map(item => {
+      const show = SHOWS.find(x => x.id === item.show_id);
+      return `${show ? show.name : item.show_id} — ${seatType(item.seat_number)} місце №${item.seat_number} (${money(seatPrice(item.seat_number))})`;
+    }).join("\n");
+
+    wallet.balance -= finalTotal;
+    addWalletHistory("Оплата квитків", -finalTotal);
+    saveWallet();
+
+    addMail(
+      "🎟️ Бронювання успішне!",
+      `Вітаємо, ${visitorName}!\n\n` +
+      `Твоє бронювання в Mega Circus підтверджено.\n\n` +
+      `${ticketDetails}\n\n` +
+      `Сплачено: ${money(finalTotal)}.\n\n` +
+      `До зустрічі в цирку! 🎪`
+    );
+
+    const savedCount = cart.length;
+    cart = [];
+    promoInput.value = "";
+
+    renderWallet();
+    renderCart();
+
+    checkoutMessage.textContent =
+      `🎉 Заброньовано ${savedCount} квитків! Списано ${money(finalTotal)}.`;
+    checkoutMessage.style.color = "#42bd83";
+
+    await loadBookings();
+
+  } catch(error) {
+    checkoutMessage.textContent = error.message || "Помилка бронювання.";
+    checkoutMessage.style.color = "#ff929b";
+    await loadBookings();
+  } finally {
+    updateButtons();
+  }
+});
+
+/* ЗАПУСК */
+
+renderWallet();
+renderCart();
+renderMail();
+loadBookings();
+</script>
+</body>
+</html>
